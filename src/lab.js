@@ -33,10 +33,12 @@ export class LabEnvironment {
     ];
   }
 
-  checkLatchActivation(px, py, pRadius, width, height) {
+  checkLatchActivation(px, py, pRadius, width, height, sequential = false) {
     const latches = this.getLatchPositions(width, height);
+    const nextExpected = latches.find((l) => !this.activatedLatches.has(l.id));
     for (const l of latches) {
       if (this.activatedLatches.has(l.id)) continue;
+      if (sequential && nextExpected && l.id !== nextExpected.id) continue;
       if (Math.hypot(px - l.x, py - l.y) < pRadius + 24) {
         this.activatedLatches.add(l.id);
         return { latch: l, allActive: this.activatedLatches.size === latches.length };
@@ -86,12 +88,32 @@ export class LabEnvironment {
     this._drawMetallicDeck(ctx, width, height);
     if (isAdvanced) this._drawAdvancedMachinery(ctx, cx, cy, baseR, elapsed);
     this._drawGlowingCircuits(ctx, cx, cy, baseR, elapsed);
-    this._drawCircuitLatches(ctx, cx, cy, baseR, elapsed);
+    if (isAdvanced) this._drawInterconnects(ctx, width, height, elapsed);
+    this._drawCircuitLatches(ctx, cx, cy, baseR, elapsed, isAdvanced);
     this._drawThermalMachines(ctx, width, height, elapsed);
     if (isAdvanced) this._drawExtraThermalRigs(ctx, width, height, elapsed);
     this._drawContainmentRings(ctx, cx, cy, baseR, elapsed, isMenu);
     if (isAdvanced) this._drawAtmosphericHaze(ctx, width, height, elapsed);
     this._drawAmbientParticles(ctx, width, height, elapsed);
+  }
+
+  _drawInterconnects(ctx, width, height, elapsed) {
+    const latches = this.getLatchPositions(width, height);
+    const pulse = 0.35 + Math.sin(elapsed * 4) * 0.2;
+    ctx.save();
+    ctx.strokeStyle = `rgba(255, 209, 102, ${pulse})`;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([8, 8]);
+    ctx.beginPath();
+    for (let i = 0; i < latches.length; i++) {
+      const a = latches[i];
+      const b = latches[(i + 1) % latches.length];
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
   }
 
   _drawAdvancedMachinery(ctx, cx, cy, baseR, elapsed) {
@@ -178,16 +200,26 @@ export class LabEnvironment {
     ctx.fillRect(0, 0, width, height);
   }
 
-  _drawCircuitLatches(ctx, cx, cy, baseR, elapsed) {
+  _drawCircuitLatches(ctx, cx, cy, baseR, elapsed, sequential = false) {
     const latches = this.getLatchPositions(cx * 2, cy * 2);
+    const nextExpected = latches.find((l) => !this.activatedLatches.has(l.id));
     const pulse = 0.6 + Math.sin(elapsed * 2.5) * 0.3;
 
     for (const l of latches) {
       const isActive = this.activatedLatches.has(l.id);
+      const isNext = sequential && nextExpected && l.id === nextExpected.id;
       const glowColor = isActive ? "#7ee787" : l.color;
 
       ctx.save();
       ctx.translate(l.x, l.y);
+
+      if (isNext) {
+        ctx.strokeStyle = "#ffd166";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 30 + Math.sin(elapsed * 6) * 4, 0, Math.PI * 2);
+        ctx.stroke();
+      }
 
       if (isActive) {
         ctx.shadowColor = "#7ee787";

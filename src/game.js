@@ -171,6 +171,7 @@ export class Game {
   setLevel(index) {
     this.selectedLevelIndex = Math.max(0, Math.min(LEVELS.length - 1, index));
     const lvl = LEVELS[this.selectedLevelIndex];
+    this.strips.setThresholds(lvl.thresholds);
     if (this.ui.selectedLevelBadge) {
       this.ui.selectedLevelBadge.textContent = `ACTIVE: ${lvl.code} — ${lvl.name}`;
     }
@@ -356,7 +357,8 @@ export class Game {
       this.player.y,
       this.player.radius,
       this.width,
-      this.height
+      this.height,
+      LEVELS[this.selectedLevelIndex].sequentialLatches
     );
     if (latchHit) {
       this.score += 25;

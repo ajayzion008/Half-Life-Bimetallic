@@ -23,6 +23,13 @@ export class ThermalStripSystem {
     this.warningCooldown = 0;
   }
 
+  setThresholds(thresholds) {
+    if (!thresholds) return;
+    this.thresholds = { ...thresholds };
+    this.calibrated = false;
+    this.calibrationProgress = 0;
+  }
+
   getThresholdStatus() {
     const t = this.temperature;
     if (t < this.thresholds.cold) return { label: "COLD", key: "cold" };
