@@ -85,4 +85,9 @@ export class SoundManager {
   playDash() {
     this._tone(680, 180, 0.15, "sawtooth", 0.06);
   }
+
+  playLatch(count = 1) {
+    const base = 380 + count * 90;
+    this._tone(base, base * 1.35, 0.14, "triangle", 0.08);
+  }
 }

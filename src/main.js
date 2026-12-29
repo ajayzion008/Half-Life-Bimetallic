@@ -31,6 +31,7 @@ const ui = {
   tempSlider: document.getElementById("temp-slider"),
   thermalStatus: document.getElementById("hud-thermal-status"),
   calFill: document.getElementById("hud-cal-fill"),
+  calLabel: document.getElementById("hud-cal-label"),
   alertOverheat: document.getElementById("alert-overheat"),
   alertCalibrated: document.getElementById("alert-calibrated"),
   batCu: document.getElementById("hud-bat-cu"),

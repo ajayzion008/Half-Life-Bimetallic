@@ -86,7 +86,7 @@ export class LabEnvironment {
     const isAdvanced = !isMenu && levelIndex >= 1;
 
     this._drawMetallicDeck(ctx, width, height);
-    if (isAdvanced) this._drawAdvancedMachinery(ctx, cx, cy, baseR, elapsed);
+    if (isAdvanced) this._drawAdvancedMachinery(ctx, cx, cy, baseR, elapsed, levelIndex);
     this._drawGlowingCircuits(ctx, cx, cy, baseR, elapsed);
     if (isAdvanced) this._drawInterconnects(ctx, width, height, elapsed);
     this._drawCircuitLatches(ctx, cx, cy, baseR, elapsed, isAdvanced);
@@ -116,9 +116,10 @@ export class LabEnvironment {
     ctx.restore();
   }
 
-  _drawAdvancedMachinery(ctx, cx, cy, baseR, elapsed) {
+  _drawAdvancedMachinery(ctx, cx, cy, baseR, elapsed, levelIndex = 1) {
     ctx.save();
     ctx.translate(cx, cy);
+    const speedScale = 1 + (levelIndex - 1) * 0.35;
 
     // 4 rotating glowing turbine hubs around the containment ring
     for (let i = 0; i < 4; i++) {
@@ -130,7 +131,7 @@ export class LabEnvironment {
 
       ctx.save();
       ctx.translate(hx, hy);
-      ctx.rotate(elapsed * (isCu ? 1.4 : -1.4));
+      ctx.rotate(elapsed * (isCu ? 1.4 : -1.4) * speedScale);
 
       ctx.fillStyle = "rgba(16, 22, 32, 0.9)";
       ctx.strokeStyle = color;

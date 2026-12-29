@@ -382,8 +382,8 @@ export class Game {
       const dashBonus = this.player.dashTimer > 0 ? 15 : 0;
       this.score += 25 + dashBonus;
       this.player.halfLife = Math.min(CONFIG.player.maxHalfLife, this.player.halfLife + 15);
-      this.sound.playCalibrated();
-      this._spawnBurst(latchHit.latch.x, latchHit.latch.y, "#7ee787", 22, 220);
+      this.sound.playLatch(this.lab.activatedLatches.size);
+      this._spawnBurst(latchHit.latch.x, latchHit.latch.y, "#7ee787", 28, 250);
       if (latchHit.allActive) {
         this._winLevel();
         return;
@@ -986,6 +986,7 @@ export class Game {
       tempSlider,
       thermalStatus,
       calFill,
+      calLabel,
       alertOverheat,
       alertCalibrated,
       batCu,
@@ -1026,6 +1027,10 @@ export class Game {
     }
     if (calFill) {
       calFill.style.width = `${Math.round(this.strips.calibrationProgress * 100)}%`;
+    }
+    if (calLabel) {
+      const th = this.strips.thresholds;
+      calLabel.textContent = `CALIB (${th.targetMin}–${th.targetMax}°C)`;
     }
     if (alertOverheat) {
       const isOver = this.state === "playing" && this.strips.temperature >= this.strips.thresholds.overheat;
