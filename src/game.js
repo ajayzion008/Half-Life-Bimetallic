@@ -36,6 +36,9 @@ export class Game {
       integrity: CONFIG.player.maxIntegrity,
       halfLife: CONFIG.player.maxHalfLife,
       pulse: 0,
+      facing: 0,
+      walkCycle: 0,
+      speedRatio: 0,
     };
 
     this.shards = [];
@@ -182,30 +185,40 @@ export class Game {
       return;
     }
 
-    // Player movement
+    // Smooth technician movement with acceleration & deceleration
     const move = this.input.getMoveVector();
+    let targetVx = 0;
+    let targetVy = 0;
+
     if (move.x !== 0 || move.y !== 0) {
-      this.player.vx = move.x * CONFIG.player.speed;
-      this.player.vy = move.y * CONFIG.player.speed;
+      targetVx = move.x * CONFIG.player.speed;
+      targetVy = move.y * CONFIG.player.speed;
     } else if (this.input.pointerActive) {
       const dx = this.input.pointerX - this.player.x;
       const dy = this.input.pointerY - this.player.y;
       const dist = Math.hypot(dx, dy);
       if (dist > 6) {
-        const step = Math.min(dist, CONFIG.player.speed);
-        this.player.vx = (dx / dist) * step;
-        this.player.vy = (dy / dist) * step;
-      } else {
-        this.player.vx *= CONFIG.player.friction;
-        this.player.vy *= CONFIG.player.friction;
+        const step = Math.min(dist * 6, CONFIG.player.speed);
+        targetVx = (dx / dist) * step;
+        targetVy = (dy / dist) * step;
       }
-    } else {
-      this.player.vx *= CONFIG.player.friction;
-      this.player.vy *= CONFIG.player.friction;
     }
+
+    const accel = move.x !== 0 || move.y !== 0 || this.input.pointerActive ? 14 : 10;
+    const blend = Math.min(1, accel * dt);
+    this.player.vx += (targetVx - this.player.vx) * blend;
+    this.player.vy += (targetVy - this.player.vy) * blend;
 
     this.player.x += this.player.vx * dt;
     this.player.y += this.player.vy * dt;
+
+    // Update facing & walk animation cycle
+    const currentSpeed = Math.hypot(this.player.vx, this.player.vy);
+    this.player.speedRatio = Math.min(1, currentSpeed / CONFIG.player.speed);
+    if (currentSpeed > 12) {
+      this.player.facing = Math.atan2(this.player.vy, this.player.vx);
+      this.player.walkCycle += dt * (4 + this.player.speedRatio * 10);
+    }
 
     // Clamp to viewport bounds
     const r = this.player.radius;
@@ -213,6 +226,9 @@ export class Game {
     if (this.player.x > this.width - r) this.player.x = this.width - r;
     if (this.player.y < r) this.player.y = r;
     if (this.player.y > this.height - r) this.player.y = this.height - r;
+
+    // Solid collision detection against lab thermal machines & corner platforms
+    this._resolveLabCollisions();
 
     this.player.pulse = Math.max(0, this.player.pulse - dt * 3.5);
     this.shake = Math.max(0, this.shake - dt * 28);
@@ -530,56 +546,159 @@ export class Game {
     ctx.globalAlpha = 1;
   }
 
+  _resolveLabCollisions() {
+    const obstacles = [];
+
+    // Side thermal machines (match LabEnvironment layout)
+    if (this.width >= 520) {
+      const mw = 54;
+      const mh = Math.min(220, this.height * 0.36);
+      const top = this.height / 2 - mh / 2;
+      obstacles.push({ x: 18, y: top, w: mw, h: mh });
+      obstacles.push({ x: this.width - mw - 18, y: top, w: mw, h: mh });
+    }
+
+    // Corner metallic platforms
+    const pw = Math.min(200, this.width * 0.22);
+    const ph = Math.min(92, this.height * 0.14);
+    const pad = 20;
+    obstacles.push(
+      { x: pad, y: pad, w: pw, h: ph },
+      { x: this.width - pw - pad, y: pad, w: pw, h: ph },
+      { x: pad, y: this.height - ph - pad, w: pw, h: ph },
+      { x: this.width - pw - pad, y: this.height - ph - pad, w: pw, h: ph }
+    );
+
+    const p = this.player;
+    for (const o of obstacles) {
+      const nearestX = Math.max(o.x, Math.min(p.x, o.x + o.w));
+      const nearestY = Math.max(o.y, Math.min(p.y, o.y + o.h));
+      const dx = p.x - nearestX;
+      const dy = p.y - nearestY;
+      const distSq = dx * dx + dy * dy;
+
+      if (distSq < p.radius * p.radius) {
+        const dist = Math.sqrt(distSq) || 0.001;
+        const overlap = p.radius - dist;
+        p.x += (dx / dist) * overlap;
+        p.y += (dy / dist) * overlap;
+      }
+    }
+  }
+
   _drawPlayer(ctx) {
     const p = this.player;
     const style = PHASES[p.phase];
     const ratio = p.halfLife / CONFIG.player.maxHalfLife;
+    const stride = Math.sin(p.walkCycle) * p.speedRatio;
+    const bob = Math.sin(p.walkCycle * 2) * 1.8 * p.speedRatio + Math.sin(this.elapsed * 3) * 0.8 * (1 - p.speedRatio);
 
     ctx.save();
     ctx.translate(p.x, p.y);
 
-    // Pulse ring on flip
+    // Pulse ring on polarity flip
     if (p.pulse > 0) {
       ctx.strokeStyle = style.color;
       ctx.globalAlpha = p.pulse * 0.7;
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.arc(0, 0, p.radius + 8 + (1 - p.pulse) * 26, 0, Math.PI * 2);
+      ctx.arc(0, 0, p.radius + 10 + (1 - p.pulse) * 26, 0, Math.PI * 2);
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
 
     // Half-life radial stability arc
     ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
-    ctx.lineWidth = 4;
+    ctx.lineWidth = 3.5;
     ctx.beginPath();
-    ctx.arc(0, 0, p.radius + 10, 0, Math.PI * 2);
+    ctx.arc(0, 0, p.radius + 12, 0, Math.PI * 2);
     ctx.stroke();
 
     ctx.strokeStyle = style.color;
     ctx.beginPath();
-    ctx.arc(0, 0, p.radius + 10, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+    ctx.arc(0, 0, p.radius + 12, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
     ctx.stroke();
 
-    // Bimetallic core
-    const grad = ctx.createRadialGradient(-5, -5, 3, 0, 0, p.radius);
-    grad.addColorStop(0, style.core);
-    grad.addColorStop(1, style.color);
+    // Rotate technician toward movement direction
+    ctx.save();
+    ctx.translate(0, bob);
+    ctx.rotate(p.facing);
 
-    ctx.shadowColor = style.glow;
-    ctx.shadowBlur = 24;
-    ctx.fillStyle = grad;
+    // Ground shadow
+    ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
     ctx.beginPath();
-    ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+    ctx.ellipse(-2, 4, 15, 11, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Phase symbol
+    // Animated boots
+    ctx.fillStyle = "#1c2430";
+    ctx.strokeStyle = "#48586f";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(-6 + stride * 7, -11, 10, 6, 3);
+    ctx.roundRect(-6 - stride * 7, 5, 10, 6, 3);
+    ctx.fill();
+    ctx.stroke();
+
+    // Bimetallic containment backpack
+    ctx.fillStyle = "#222c3b";
+    ctx.strokeStyle = style.color;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(-17, -9, 9, 18, 3);
+    ctx.fill();
+    ctx.stroke();
+
+    // Backpack glowing cell
+    ctx.shadowColor = style.color;
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = style.core;
+    ctx.fillRect(-14.5, -5, 4, 10);
     ctx.shadowBlur = 0;
-    ctx.fillStyle = "#0b0e13";
-    ctx.font = "800 12px system-ui, sans-serif";
+
+    // Animated shoulders & arms
+    ctx.fillStyle = "#2d3a4d";
+    ctx.strokeStyle = "#6c7f98";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(-5 - stride * 4, -16, 12, 7, 3.5);
+    ctx.roundRect(-5 + stride * 4, 9, 12, 7, 3.5);
+    ctx.fill();
+    ctx.stroke();
+
+    // Suit torso
+    ctx.fillStyle = "#263242";
+    ctx.strokeStyle = style.color;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(-9, -11, 18, 22, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // Helmet
+    ctx.fillStyle = "#d9e3ef";
+    ctx.beginPath();
+    ctx.arc(2, 0, 9.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Glowing phase visor
+    ctx.shadowColor = style.glow;
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = style.color;
+    ctx.beginPath();
+    ctx.arc(6.5, 0, 5.2, -Math.PI * 0.42, Math.PI * 0.42);
+    ctx.closePath();
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    ctx.restore();
+
+    // Small polarity tag beneath ring
+    ctx.fillStyle = style.core;
+    ctx.font = "800 10px system-ui, sans-serif";
     ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(style.label, 0, 1);
+    ctx.textBaseline = "top";
+    ctx.fillText(style.label, 0, p.radius + 16);
 
     ctx.restore();
   }
