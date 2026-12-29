@@ -9,6 +9,27 @@ export class ThermalStripSystem {
     this.dragStripIndex = -1;
     this.dragStartY = 0;
     this.dragStartOffset = 0;
+
+    // Exact heat thresholds (°C)
+    this.thresholds = {
+      cold: 0,
+      targetMin: 120,
+      targetMax: 150,
+      overheat: 200,
+    };
+    this.calibrationProgress = 0; // 0 to 1
+    this.calibrated = false;
+    this.calibratedBannerTimer = 0;
+    this.warningCooldown = 0;
+  }
+
+  getThresholdStatus() {
+    const t = this.temperature;
+    if (t < this.thresholds.cold) return { label: "COLD", key: "cold" };
+    if (t >= this.thresholds.overheat) return { label: "OVERHEAT", key: "overheat" };
+    if (t > this.thresholds.targetMax) return { label: "HIGH HEAT", key: "high" };
+    if (t >= this.thresholds.targetMin) return { label: "TARGET", key: "target" };
+    return { label: "NOMINAL", key: "nominal" };
   }
 
   setTemperature(temp) {
@@ -81,6 +102,38 @@ export class ThermalStripSystem {
   update(dt) {
     const target = this.getTargetAngle();
     this.displayAngle += (target - this.displayAngle) * Math.min(1, dt * 8);
+
+    if (this.calibratedBannerTimer > 0) {
+      this.calibratedBannerTimer = Math.max(0, this.calibratedBannerTimer - dt);
+    }
+    if (this.warningCooldown > 0) {
+      this.warningCooldown = Math.max(0, this.warningCooldown - dt);
+    }
+
+    const inTarget =
+      this.temperature >= this.thresholds.targetMin &&
+      this.temperature <= this.thresholds.targetMax;
+
+    if (inTarget) {
+      if (!this.calibrated) {
+        this.calibrationProgress = Math.min(1, this.calibrationProgress + dt * 0.45);
+        if (this.calibrationProgress >= 1) {
+          this.calibrated = true;
+          this.calibratedBannerTimer = 3.0;
+          return "calibrated";
+        }
+      }
+    } else {
+      this.calibrated = false;
+      this.calibrationProgress = Math.max(0, this.calibrationProgress - dt * 0.25);
+    }
+
+    if (this.temperature >= this.thresholds.overheat && this.warningCooldown <= 0) {
+      this.warningCooldown = 1.25;
+      return "overheat";
+    }
+
+    return null;
   }
 
   render(ctx, width, height) {

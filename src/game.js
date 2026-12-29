@@ -204,12 +204,27 @@ export class Game {
   update(dt) {
     this.elapsed += dt;
     this.lab.update(dt);
-    this.strips.update(dt);
+    const stripEvent = this.strips.update(dt);
 
     if (this.state !== "playing") {
       // Gentle ambient particle updates
       this._updateParticles(dt);
       return;
+    }
+
+    if (stripEvent === "calibrated") {
+      this.score += 50;
+      this.player.halfLife = Math.min(CONFIG.player.maxHalfLife, this.player.halfLife + 25);
+      this.sound.playCalibrated();
+      this._spawnBurst(this.width / 2, this.height / 2, "#7ee787", 24, 240);
+    } else if (stripEvent === "overheat") {
+      this.sound.playWarning();
+      this.player.integrity = Math.max(0, this.player.integrity - 4);
+      this.shake = 6;
+      if (this.player.integrity <= 0) {
+        this._gameOver();
+        return;
+      }
     }
 
     // Smooth technician movement with acceleration & deceleration
@@ -748,7 +763,19 @@ export class Game {
   }
 
   _syncHUD() {
-    const { score, phase, halfLife, integrity, tempValue, bendValue, tempSlider } = this.ui;
+    const {
+      score,
+      phase,
+      halfLife,
+      integrity,
+      tempValue,
+      bendValue,
+      tempSlider,
+      thermalStatus,
+      calFill,
+      alertOverheat,
+      alertCalibrated,
+    } = this.ui;
     score.textContent = String(this.score);
     const p = PHASES[this.player.phase];
     phase.textContent = p.label;
@@ -763,6 +790,22 @@ export class Game {
     if (bendValue) bendValue.textContent = `${Math.round(this.strips.displayAngle)}°`;
     if (tempSlider && document.activeElement !== tempSlider) {
       tempSlider.value = String(this.strips.temperature);
+    }
+    if (thermalStatus) {
+      const st = this.strips.getThresholdStatus();
+      thermalStatus.textContent = st.label;
+      thermalStatus.className = `status-${st.key}`;
+    }
+    if (calFill) {
+      calFill.style.width = `${Math.round(this.strips.calibrationProgress * 100)}%`;
+    }
+    if (alertOverheat) {
+      const isOver = this.state === "playing" && this.strips.temperature >= this.strips.thresholds.overheat;
+      alertOverheat.classList.toggle("hidden", !isOver);
+    }
+    if (alertCalibrated) {
+      const showCal = this.state === "playing" && this.strips.calibratedBannerTimer > 0;
+      alertCalibrated.classList.toggle("hidden", !showCal);
     }
   }
 }

@@ -23,6 +23,10 @@ const ui = {
   tempValue: document.getElementById("hud-temp"),
   bendValue: document.getElementById("hud-bend"),
   tempSlider: document.getElementById("temp-slider"),
+  thermalStatus: document.getElementById("hud-thermal-status"),
+  calFill: document.getElementById("hud-cal-fill"),
+  alertOverheat: document.getElementById("alert-overheat"),
+  alertCalibrated: document.getElementById("alert-calibrated"),
 };
 
 const game = new Game(canvas, ui);

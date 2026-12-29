@@ -72,4 +72,13 @@ export class SoundManager {
   playGameOver() {
     this._tone(220, 55, 0.45, "sawtooth", 0.07);
   }
+
+  playWarning() {
+    this._tone(740, 520, 0.14, "square", 0.045);
+  }
+
+  playCalibrated() {
+    this._tone(523, 784, 0.16, "triangle", 0.08);
+    setTimeout(() => this._tone(659, 1046, 0.24, "sine", 0.08), 110);
+  }
 }

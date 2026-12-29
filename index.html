@@ -39,11 +39,23 @@
       </div>
     </header>
 
+    <!-- Status / Alert Banners -->
+    <div id="alert-overheat" class="alert-banner alert-danger hidden" role="alert">
+      ⚠ OVERHEAT WARNING — COOL STRIPS BELOW 200°C
+    </div>
+    <div id="alert-calibrated" class="alert-banner alert-success hidden" role="status">
+      ✓ CIRCUIT CALIBRATED — +50 BONUS
+    </div>
+
     <!-- Thermal Strip Control Bar -->
     <footer id="thermal-bar" class="thermal-bar hidden" aria-label="Thermal strip controls">
       <div class="thermal-label">
         <span>TEMP</span>
         <strong id="hud-temp">25°C</strong>
+      </div>
+      <div class="thermal-label">
+        <span>STATUS</span>
+        <strong id="hud-thermal-status" class="status-nominal">NOMINAL</strong>
       </div>
       <button id="btn-temp-down" class="thermal-step" type="button" title="Cool (Q)">−</button>
       <input
@@ -55,10 +67,16 @@
         value="25"
         aria-label="Thermal strip temperature"
       />
-      <button id="btn-temp-up" class="thermal-step" type="button" title="Heat (E/R or ] )">+</button>
+      <button id="btn-temp-up" class="thermal-step" type="button" title="Heat (R)">+</button>
       <div class="thermal-label">
         <span>BEND</span>
         <strong id="hud-bend">0°</strong>
+      </div>
+      <div class="thermal-label cal-wrap">
+        <span>CALIB (120–150°C)</span>
+        <div class="cal-track">
+          <div id="hud-cal-fill" class="cal-fill"></div>
+        </div>
       </div>
     </footer>
 
