@@ -513,7 +513,14 @@ export class Game {
       );
     }
 
-    this.lab.render(ctx, this.width, this.height, this.elapsed, this.state === "menu");
+    this.lab.render(
+      ctx,
+      this.width,
+      this.height,
+      this.elapsed,
+      this.state === "menu",
+      this.selectedLevelIndex
+    );
     if (this.state === "menu") {
       this._drawCyclotron(ctx);
     } else {

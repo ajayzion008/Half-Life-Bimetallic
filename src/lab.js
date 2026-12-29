@@ -77,17 +77,105 @@ export class LabEnvironment {
     }
   }
 
-  render(ctx, width, height, elapsed, isMenu) {
+  render(ctx, width, height, elapsed, isMenu, levelIndex = 0) {
     const cx = width / 2;
     const cy = height / 2;
     const baseR = Math.min(width, height) * 0.42;
+    const isAdvanced = !isMenu && levelIndex >= 1;
 
     this._drawMetallicDeck(ctx, width, height);
+    if (isAdvanced) this._drawAdvancedMachinery(ctx, cx, cy, baseR, elapsed);
     this._drawGlowingCircuits(ctx, cx, cy, baseR, elapsed);
     this._drawCircuitLatches(ctx, cx, cy, baseR, elapsed);
     this._drawThermalMachines(ctx, width, height, elapsed);
+    if (isAdvanced) this._drawExtraThermalRigs(ctx, width, height, elapsed);
     this._drawContainmentRings(ctx, cx, cy, baseR, elapsed, isMenu);
+    if (isAdvanced) this._drawAtmosphericHaze(ctx, width, height, elapsed);
     this._drawAmbientParticles(ctx, width, height, elapsed);
+  }
+
+  _drawAdvancedMachinery(ctx, cx, cy, baseR, elapsed) {
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // 4 rotating glowing turbine hubs around the containment ring
+    for (let i = 0; i < 4; i++) {
+      const a = (Math.PI / 2) * i + Math.PI / 4;
+      const hx = Math.cos(a) * (baseR * 1.05);
+      const hy = Math.sin(a) * (baseR * 1.05);
+      const isCu = i % 2 === 0;
+      const color = isCu ? "#ff8c2b" : "#4fc3f7";
+
+      ctx.save();
+      ctx.translate(hx, hy);
+      ctx.rotate(elapsed * (isCu ? 1.4 : -1.4));
+
+      ctx.fillStyle = "rgba(16, 22, 32, 0.9)";
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Turbine blades
+      ctx.strokeStyle = isCu ? "rgba(255, 208, 161, 0.75)" : "rgba(204, 238, 255, 0.75)";
+      ctx.lineWidth = 3;
+      for (let b = 0; b < 3; b++) {
+        const ba = (Math.PI * 2 * b) / 3;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(ba) * 16, Math.sin(ba) * 16);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  _drawExtraThermalRigs(ctx, width, height, elapsed) {
+    if (width < 680) return;
+    const pulse = 0.65 + Math.sin(elapsed * 4.2) * 0.35;
+    const rigs = [
+      { x: width / 2 - 140, y: 18, color: "#ff8c2b" },
+      { x: width / 2 + 80, y: 18, color: "#4fc3f7" },
+    ];
+
+    for (const r of rigs) {
+      ctx.save();
+      ctx.fillStyle = "rgba(18, 25, 36, 0.88)";
+      ctx.strokeStyle = "rgba(180, 200, 225, 0.22)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(r.x, r.y, 60, 18, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.globalAlpha = pulse;
+      ctx.shadowColor = r.color;
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = r.color;
+      ctx.fillRect(r.x + 8, r.y + 6, 44, 6);
+      ctx.restore();
+    }
+  }
+
+  _drawAtmosphericHaze(ctx, width, height, elapsed) {
+    const pulse = 0.08 + Math.sin(elapsed * 1.6) * 0.03;
+    const haze = ctx.createRadialGradient(
+      width / 2,
+      height / 2,
+      Math.min(width, height) * 0.15,
+      width / 2,
+      height / 2,
+      Math.max(width, height) * 0.65
+    );
+    haze.addColorStop(0, `rgba(79, 195, 247, ${pulse})`);
+    haze.addColorStop(0.6, `rgba(255, 140, 43, ${pulse * 0.45})`);
+    haze.addColorStop(1, "rgba(0, 0, 0, 0.35)");
+    ctx.fillStyle = haze;
+    ctx.fillRect(0, 0, width, height);
   }
 
   _drawCircuitLatches(ctx, cx, cy, baseR, elapsed) {
