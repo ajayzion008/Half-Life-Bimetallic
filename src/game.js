@@ -296,9 +296,10 @@ export class Game {
       this.player.dashTimer = Math.max(0, this.player.dashTimer - dt);
       this._spawnBurst(this.player.x, this.player.y, PHASES[this.player.phase].core, 2, 70);
     } else {
-      // Active cell drains slightly while moving, otherwise recovers slowly
+      // Active cell drains faster in higher sectors while moving, otherwise recovers slowly
+      const drainRate = 4.5 + this.selectedLevelIndex * 2.2;
       if (isMoving) {
-        this.player[activeKey] = Math.max(0, this.player[activeKey] - 4.5 * dt);
+        this.player[activeKey] = Math.max(0, this.player[activeKey] - drainRate * dt);
       } else {
         this.player[activeKey] = Math.min(100, this.player[activeKey] + 10 * dt);
       }
@@ -350,19 +351,22 @@ export class Game {
     if (this.player.y < r) this.player.y = r;
     if (this.player.y > this.height - r) this.player.y = this.height - r;
 
-    // Update moving decaying particle trail behind technician
-    if (this.player.speedRatio > 0.25 && Math.random() < 0.45) {
+    // Stronger moving decaying particle trail behind technician
+    if (this.player.speedRatio > 0.2) {
       const style = PHASES[this.player.phase];
-      this.particles.push({
-        x: this.player.x + (Math.random() - 0.5) * 10,
-        y: this.player.y + (Math.random() - 0.5) * 10,
-        vx: -this.player.vx * 0.15 + (Math.random() - 0.5) * 24,
-        vy: -this.player.vy * 0.15 + (Math.random() - 0.5) * 24,
-        life: 0.42,
-        maxLife: 0.42,
-        size: 3 + Math.random() * 2.5,
-        color: style.core,
-      });
+      const count = this.player.dashTimer > 0 ? 3 : 2;
+      for (let i = 0; i < count; i++) {
+        this.particles.push({
+          x: this.player.x + (Math.random() - 0.5) * 12,
+          y: this.player.y + (Math.random() - 0.5) * 12,
+          vx: -this.player.vx * 0.22 + (Math.random() - 0.5) * 32,
+          vy: -this.player.vy * 0.22 + (Math.random() - 0.5) * 32,
+          life: 0.52,
+          maxLife: 0.52,
+          size: 3.5 + Math.random() * 3,
+          color: i === 0 ? style.color : style.core,
+        });
+      }
     }
 
     // Solid collision detection against lab thermal machines & corner platforms
