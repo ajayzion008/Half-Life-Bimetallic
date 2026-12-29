@@ -175,7 +175,30 @@
             <span id="best-score" class="stat-value">0</span>
           </div>
         </div>
-        <button id="btn-restart" class="primary-btn" type="button">REINITIALIZE</button>
+        <button id="btn-restart" class="primary-btn" type="button">RESTART</button>
+      </div>
+    </section>
+
+    <!-- Win / Level Complete Overlay -->
+    <section id="overlay-win" class="overlay hidden">
+      <div class="panel panel-compact">
+        <p class="eyebrow">ALL CIRCUITS ACTIVE</p>
+        <h2 class="title-sm">LEVEL COMPLETE</h2>
+        <p id="win-unlock-msg" class="subtitle"></p>
+        <div class="stats-row">
+          <div class="stat-box">
+            <span class="hud-label">SCORE</span>
+            <span id="win-score" class="stat-value">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="hud-label">BEST</span>
+            <span id="win-best-score" class="stat-value">0</span>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="btn-next-level" class="primary-btn" type="button">NEXT LEVEL</button>
+          <button id="btn-restart-win" class="secondary-btn" type="button">RESTART</button>
+        </div>
       </div>
     </section>
   </div>

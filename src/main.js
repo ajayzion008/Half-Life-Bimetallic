@@ -14,6 +14,11 @@ const ui = {
   instructions: document.getElementById("overlay-instructions"),
   pause: document.getElementById("overlay-pause"),
   gameover: document.getElementById("overlay-gameover"),
+  win: document.getElementById("overlay-win"),
+  winScore: document.getElementById("win-score"),
+  winBestScore: document.getElementById("win-best-score"),
+  winUnlockMsg: document.getElementById("win-unlock-msg"),
+  nextLevelBtn: document.getElementById("btn-next-level"),
   finalScore: document.getElementById("final-score"),
   bestScore: document.getElementById("best-score"),
   selectedLevelBadge: document.getElementById("selected-level-badge"),
@@ -40,21 +45,25 @@ const levelsGrid = document.getElementById("levels-grid");
 function renderLevels() {
   levelsGrid.innerHTML = "";
   LEVELS.forEach((level, idx) => {
+    const isLocked = idx > game.unlockedLevel;
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = `level-card${idx === game.selectedLevelIndex ? " active" : ""}`;
+    btn.disabled = isLocked;
+    btn.className = `level-card${idx === game.selectedLevelIndex ? " active" : ""}${isLocked ? " locked" : ""}`;
     btn.innerHTML = `
-      <div class="level-card-code">${level.code}</div>
+      <div class="level-card-code">${level.code}${isLocked ? " · LOCKED" : ""}</div>
       <div class="level-card-name">${level.name}</div>
       <div class="level-card-desc">${level.desc}</div>
     `;
-    btn.addEventListener("click", () => {
-      game.sound.playClick();
-      game.setLevel(idx);
-      renderLevels();
-      ui.levels.classList.add("hidden");
-      ui.menu.classList.remove("hidden");
-    });
+    if (!isLocked) {
+      btn.addEventListener("click", () => {
+        game.sound.playClick();
+        game.setLevel(idx);
+        renderLevels();
+        ui.levels.classList.add("hidden");
+        ui.menu.classList.remove("hidden");
+      });
+    }
     levelsGrid.appendChild(btn);
   });
 }
@@ -107,6 +116,13 @@ document.getElementById("btn-pause").addEventListener("click", () => game.pause(
 document.getElementById("btn-resume").addEventListener("click", () => game.resume());
 document.getElementById("btn-restart-pause").addEventListener("click", () => game.start());
 document.getElementById("btn-restart").addEventListener("click", () => game.start());
+document.getElementById("btn-restart-win").addEventListener("click", () => game.start());
+document.getElementById("btn-next-level").addEventListener("click", () => {
+  const nextIdx = Math.min(LEVELS.length - 1, game.selectedLevelIndex + 1);
+  game.setLevel(nextIdx);
+  renderLevels();
+  game.start();
+});
 
 ui.tempSlider.addEventListener("input", (e) => {
   game.strips.setTemperature(Number(e.target.value));

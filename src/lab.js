@@ -14,6 +14,35 @@ export class LabEnvironment {
     }));
 
     this.circuits = this._buildCircuits();
+    this.activatedLatches = new Set();
+  }
+
+  resetLatches() {
+    this.activatedLatches.clear();
+  }
+
+  getLatchPositions(width, height) {
+    const cx = width / 2;
+    const cy = height / 2;
+    const r = Math.min(width, height) * 0.42 * 0.56;
+    return [
+      { id: "L1", x: cx - r, y: cy - r * 0.55, label: "L1", color: "#ff8c2b" },
+      { id: "L2", x: cx + r, y: cy - r * 0.55, label: "L2", color: "#4fc3f7" },
+      { id: "L3", x: cx - r, y: cy + r * 0.55, label: "L3", color: "#7ee787" },
+      { id: "L4", x: cx + r, y: cy + r * 0.55, label: "L4", color: "#ffd166" },
+    ];
+  }
+
+  checkLatchActivation(px, py, pRadius, width, height) {
+    const latches = this.getLatchPositions(width, height);
+    for (const l of latches) {
+      if (this.activatedLatches.has(l.id)) continue;
+      if (Math.hypot(px - l.x, py - l.y) < pRadius + 24) {
+        this.activatedLatches.add(l.id);
+        return { latch: l, allActive: this.activatedLatches.size === latches.length };
+      }
+    }
+    return null;
   }
 
   _buildCircuits() {
@@ -62,40 +91,43 @@ export class LabEnvironment {
   }
 
   _drawCircuitLatches(ctx, cx, cy, baseR, elapsed) {
-    const r = baseR * 0.56;
+    const latches = this.getLatchPositions(cx * 2, cy * 2);
     const pulse = 0.6 + Math.sin(elapsed * 2.5) * 0.3;
-    const latches = [
-      { x: cx - r, y: cy - r * 0.55, label: "L1", color: "#ff8c2b" },
-      { x: cx + r, y: cy - r * 0.55, label: "L2", color: "#4fc3f7" },
-      { x: cx - r, y: cy + r * 0.55, label: "L3", color: "#7ee787" },
-      { x: cx + r, y: cy + r * 0.55, label: "L4", color: "#ffd166" },
-    ];
 
     for (const l of latches) {
+      const isActive = this.activatedLatches.has(l.id);
+      const glowColor = isActive ? "#7ee787" : l.color;
+
       ctx.save();
       ctx.translate(l.x, l.y);
 
+      if (isActive) {
+        ctx.shadowColor = "#7ee787";
+        ctx.shadowBlur = 18;
+      }
+
       // Safe latch pad
-      ctx.fillStyle = "rgba(18, 26, 38, 0.78)";
-      ctx.strokeStyle = "rgba(180, 200, 225, 0.28)";
-      ctx.lineWidth = 1.5;
+      ctx.fillStyle = isActive ? "rgba(26, 62, 38, 0.88)" : "rgba(18, 26, 38, 0.78)";
+      ctx.strokeStyle = isActive ? "#7ee787" : "rgba(180, 200, 225, 0.28)";
+      ctx.lineWidth = isActive ? 2.5 : 1.5;
       ctx.beginPath();
       ctx.roundRect(-22, -16, 44, 32, 6);
       ctx.fill();
       ctx.stroke();
+      ctx.shadowBlur = 0;
 
       // Glowing latch indicator bar
-      ctx.globalAlpha = pulse;
-      ctx.fillStyle = l.color;
+      ctx.globalAlpha = isActive ? 1 : pulse;
+      ctx.fillStyle = glowColor;
       ctx.fillRect(-14, -9, 28, 4);
       ctx.globalAlpha = 1;
 
       // Latch ID label
-      ctx.fillStyle = "rgba(233, 238, 245, 0.72)";
+      ctx.fillStyle = isActive ? "#d7ffdc" : "rgba(233, 238, 245, 0.72)";
       ctx.font = "700 10px system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(l.label, 0, 5);
+      ctx.fillText(isActive ? "OK" : l.label, 0, 5);
 
       ctx.restore();
     }

@@ -17,8 +17,12 @@ export class Game {
     this.height = window.innerHeight;
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-    this.state = "menu"; // menu | playing | paused | gameover
+    this.state = "menu"; // menu | playing | paused | gameover | win
     this.selectedLevelIndex = 0;
+    this.unlockedLevel = Math.max(
+      0,
+      Number(localStorage.getItem("half_life_bimetallic_unlocked") || 0)
+    );
     this.rafId = null;
     this.lastTime = 0;
     this.elapsed = 0;
@@ -49,6 +53,7 @@ export class Game {
 
     this.shards = [];
     this.particles = [];
+    this.lab.resetLatches();
     this.cyclotronParticles = Array.from({ length: 42 }, (_, i) => ({
       angle: (Math.PI * 2 * i) / 42,
       radiusRatio: 0.12 + (i % 7) * 0.055,
@@ -127,6 +132,7 @@ export class Game {
     this.shake = 0;
     this.shards = [];
     this.particles = [];
+    this.lab.resetLatches();
 
     this.player.x = this.width / 2;
     this.player.y = this.height / 2;
@@ -207,6 +213,21 @@ export class Game {
     if (this.score > this.bestScore) {
       this.bestScore = this.score;
       localStorage.setItem(CONFIG.storageKey, String(this.bestScore));
+    }
+    this._syncUI();
+  }
+
+  _winLevel() {
+    this.sound.playCalibrated();
+    this.state = "win";
+    if (this.score > this.bestScore) {
+      this.bestScore = this.score;
+      localStorage.setItem(CONFIG.storageKey, String(this.bestScore));
+    }
+    const nextIdx = this.selectedLevelIndex + 1;
+    if (nextIdx < LEVELS.length && nextIdx > this.unlockedLevel) {
+      this.unlockedLevel = nextIdx;
+      localStorage.setItem("half_life_bimetallic_unlocked", String(this.unlockedLevel));
     }
     this._syncUI();
   }
@@ -328,6 +349,25 @@ export class Game {
 
     // Solid collision detection against lab thermal machines & corner platforms
     this._resolveLabCollisions();
+
+    // Check circuit latch activations (activate all 4 to win the level)
+    const latchHit = this.lab.checkLatchActivation(
+      this.player.x,
+      this.player.y,
+      this.player.radius,
+      this.width,
+      this.height
+    );
+    if (latchHit) {
+      this.score += 25;
+      this.player.halfLife = Math.min(CONFIG.player.maxHalfLife, this.player.halfLife + 15);
+      this.sound.playCalibrated();
+      this._spawnBurst(latchHit.latch.x, latchHit.latch.y, "#7ee787", 22, 220);
+      if (latchHit.allActive) {
+        this._winLevel();
+        return;
+      }
+    }
 
     this.player.pulse = Math.max(0, this.player.pulse - dt * 3.5);
     this.shake = Math.max(0, this.shake - dt * 28);
@@ -804,16 +844,42 @@ export class Game {
   }
 
   _syncUI() {
-    const { menu, pause, gameover, hud, thermalBar, finalScore, bestScore } = this.ui;
+    const {
+      menu,
+      pause,
+      gameover,
+      win,
+      winScore,
+      winBestScore,
+      winUnlockMsg,
+      nextLevelBtn,
+      hud,
+      thermalBar,
+      finalScore,
+      bestScore,
+    } = this.ui;
     menu.classList.toggle("hidden", this.state !== "menu");
     pause.classList.toggle("hidden", this.state !== "paused");
     gameover.classList.toggle("hidden", this.state !== "gameover");
+    if (win) win.classList.toggle("hidden", this.state !== "win");
     hud.classList.toggle("hidden", this.state === "menu");
     if (thermalBar) thermalBar.classList.toggle("hidden", this.state !== "playing");
 
     if (this.state === "gameover") {
       finalScore.textContent = String(this.score);
       bestScore.textContent = String(this.bestScore);
+    }
+
+    if (this.state === "win") {
+      if (winScore) winScore.textContent = String(this.score);
+      if (winBestScore) winBestScore.textContent = String(this.bestScore);
+      const hasNext = this.selectedLevelIndex + 1 < LEVELS.length;
+      if (nextLevelBtn) nextLevelBtn.classList.toggle("hidden", !hasNext);
+      if (winUnlockMsg) {
+        winUnlockMsg.textContent = hasNext
+          ? `${LEVELS[this.selectedLevelIndex + 1].code} (${LEVELS[this.selectedLevelIndex + 1].name}) UNLOCKED!`
+          : "All cyclotron sectors completed!";
+      }
     }
 
     this._syncHUD();
