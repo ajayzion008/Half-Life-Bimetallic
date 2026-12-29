@@ -1,0 +1,484 @@
+import { CONFIG, PHASES } from "./config.js";
+import { InputManager } from "./input.js";
+
+export class Game {
+  constructor(canvas, ui) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext("2d");
+    this.ui = ui;
+
+    this.width = window.innerWidth;
+    this.height = window.innerHeight;
+    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    this.state = "menu"; // menu | playing | paused | gameover
+    this.rafId = null;
+    this.lastTime = 0;
+    this.elapsed = 0;
+
+    this.score = 0;
+    this.bestScore = Number(localStorage.getItem(CONFIG.storageKey) || 0);
+    this.spawnTimer = 0;
+    this.shake = 0;
+
+    this.player = {
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      radius: CONFIG.player.radius,
+      phase: "CU",
+      integrity: CONFIG.player.maxIntegrity,
+      halfLife: CONFIG.player.maxHalfLife,
+      pulse: 0,
+    };
+
+    this.shards = [];
+    this.particles = [];
+
+    this.input = new InputManager(
+      this.canvas,
+      () => {
+        if (this.state === "playing") this.flipPhase();
+      },
+      () => {
+        if (this.state === "playing") this.pause();
+        else if (this.state === "paused") this.resume();
+      }
+    );
+
+    this.resize();
+    this._resetEntities();
+    this._bindResize();
+    this._syncUI();
+  }
+
+  _bindResize() {
+    window.addEventListener("resize", () => this.resize());
+  }
+
+  resize() {
+    this.width = window.innerWidth;
+    this.height = window.innerHeight;
+    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    this.canvas.width = Math.floor(this.width * this.dpr);
+    this.canvas.height = Math.floor(this.height * this.dpr);
+    this.canvas.style.width = `${this.width}px`;
+    this.canvas.style.height = `${this.height}px`;
+
+    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+
+    // Keep player inside chamber after resize
+    this.player.x = Math.max(this.player.radius, Math.min(this.width - this.player.radius, this.player.x || this.width / 2));
+    this.player.y = Math.max(this.player.radius, Math.min(this.height - this.player.radius, this.player.y || this.height / 2));
+  }
+
+  _resetEntities() {
+    this.score = 0;
+    this.spawnTimer = 0.4;
+    this.shake = 0;
+    this.shards = [];
+    this.particles = [];
+
+    this.player.x = this.width / 2;
+    this.player.y = this.height / 2;
+    this.player.vx = 0;
+    this.player.vy = 0;
+    this.player.phase = "CU";
+    this.player.integrity = CONFIG.player.maxIntegrity;
+    this.player.halfLife = CONFIG.player.maxHalfLife;
+    this.player.pulse = 0;
+  }
+
+  start() {
+    this._resetEntities();
+    this.state = "playing";
+    this._syncUI();
+    this.lastTime = performance.now();
+    this._ensureLoop();
+  }
+
+  pause() {
+    if (this.state !== "playing") return;
+    this.state = "paused";
+    this._syncUI();
+  }
+
+  resume() {
+    if (this.state !== "paused") return;
+    this.state = "playing";
+    this.lastTime = performance.now();
+    this._syncUI();
+  }
+
+  flipPhase() {
+    this.player.phase = this.player.phase === "CU" ? "FE" : "CU";
+    this.player.pulse = 1;
+    const p = PHASES[this.player.phase];
+    this._spawnBurst(this.player.x, this.player.y, p.color, 10, 140);
+    this._syncHUD();
+  }
+
+  _gameOver() {
+    this.state = "gameover";
+    if (this.score > this.bestScore) {
+      this.bestScore = this.score;
+      localStorage.setItem(CONFIG.storageKey, String(this.bestScore));
+    }
+    this._syncUI();
+  }
+
+  _ensureLoop() {
+    if (this.rafId !== null) return;
+    const tick = (now) => {
+      const rawDt = (now - this.lastTime) / 1000;
+      this.lastTime = now;
+      const dt = Math.min(Math.max(rawDt, 0), CONFIG.maxDt);
+
+      this.update(dt);
+      this.render();
+
+      this.rafId = requestAnimationFrame(tick);
+    };
+    this.lastTime = performance.now();
+    this.rafId = requestAnimationFrame(tick);
+  }
+
+  startIdleLoop() {
+    this._ensureLoop();
+  }
+
+  update(dt) {
+    this.elapsed += dt;
+
+    if (this.state !== "playing") {
+      // Gentle ambient particle updates
+      this._updateParticles(dt);
+      return;
+    }
+
+    // Player movement
+    const move = this.input.getMoveVector();
+    if (move.x !== 0 || move.y !== 0) {
+      this.player.vx = move.x * CONFIG.player.speed;
+      this.player.vy = move.y * CONFIG.player.speed;
+    } else if (this.input.pointerActive) {
+      const dx = this.input.pointerX - this.player.x;
+      const dy = this.input.pointerY - this.player.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 6) {
+        const step = Math.min(dist, CONFIG.player.speed);
+        this.player.vx = (dx / dist) * step;
+        this.player.vy = (dy / dist) * step;
+      } else {
+        this.player.vx *= CONFIG.player.friction;
+        this.player.vy *= CONFIG.player.friction;
+      }
+    } else {
+      this.player.vx *= CONFIG.player.friction;
+      this.player.vy *= CONFIG.player.friction;
+    }
+
+    this.player.x += this.player.vx * dt;
+    this.player.y += this.player.vy * dt;
+
+    // Clamp to viewport bounds
+    const r = this.player.radius;
+    if (this.player.x < r) this.player.x = r;
+    if (this.player.x > this.width - r) this.player.x = this.width - r;
+    if (this.player.y < r) this.player.y = r;
+    if (this.player.y > this.height - r) this.player.y = this.height - r;
+
+    this.player.pulse = Math.max(0, this.player.pulse - dt * 3.5);
+    this.shake = Math.max(0, this.shake - dt * 28);
+
+    // Half-life decay
+    const difficulty = Math.min(1, this.score / 250);
+    this.player.halfLife -= (CONFIG.player.decayPerSecond + difficulty * 3.5) * dt;
+    if (this.player.halfLife <= 0) {
+      this.player.halfLife = 0;
+      this._gameOver();
+      return;
+    }
+
+    // Spawn shards
+    this.spawnTimer -= dt;
+    if (this.spawnTimer <= 0) {
+      this._spawnShard(difficulty);
+      const interval =
+        CONFIG.spawn.baseInterval -
+        difficulty * (CONFIG.spawn.baseInterval - CONFIG.spawn.minInterval);
+      this.spawnTimer = interval;
+    }
+
+    // Update shards & collisions
+    for (let i = this.shards.length - 1; i >= 0; i--) {
+      const s = this.shards[i];
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.rot += s.spin * dt;
+
+      const dist = Math.hypot(s.x - this.player.x, s.y - this.player.y);
+      if (dist < s.radius + this.player.radius) {
+        if (s.phase === this.player.phase) {
+          this.score += 10;
+          this.player.halfLife = Math.min(CONFIG.player.maxHalfLife, this.player.halfLife + 16);
+          this.player.integrity = Math.min(CONFIG.player.maxIntegrity, this.player.integrity + 2);
+          this._spawnBurst(s.x, s.y, PHASES[s.phase].color, 14, 180);
+        } else {
+          this.player.integrity = Math.max(0, this.player.integrity - 20);
+          this.player.halfLife = Math.max(0, this.player.halfLife - 8);
+          this.shake = 10;
+          this._spawnBurst(s.x, s.y, "#ff4d5a", 16, 220);
+          if (this.player.integrity <= 0) {
+            this._gameOver();
+            return;
+          }
+        }
+        this.shards.splice(i, 1);
+        continue;
+      }
+
+      if (s.x < -60 || s.x > this.width + 60 || s.y < -60 || s.y > this.height + 60) {
+        this.shards.splice(i, 1);
+      }
+    }
+
+    this._updateParticles(dt);
+    this._syncHUD();
+  }
+
+  _spawnShard(difficulty) {
+    const edge = Math.floor(Math.random() * 4);
+    const pad = 28;
+    let x = 0;
+    let y = 0;
+
+    if (edge === 0) {
+      x = Math.random() * this.width;
+      y = -pad;
+    } else if (edge === 1) {
+      x = this.width + pad;
+      y = Math.random() * this.height;
+    } else if (edge === 2) {
+      x = Math.random() * this.width;
+      y = this.height + pad;
+    } else {
+      x = -pad;
+      y = Math.random() * this.height;
+    }
+
+    const angle = Math.atan2(this.player.y - y, this.player.x - x) + (Math.random() - 0.5) * 0.35;
+    const speed =
+      CONFIG.spawn.minSpeed +
+      Math.random() * (CONFIG.spawn.maxSpeed - CONFIG.spawn.minSpeed) +
+      difficulty * 90;
+
+    this.shards.push({
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      radius: CONFIG.spawn.shardRadius,
+      phase: Math.random() < 0.5 ? "CU" : "FE",
+      rot: Math.random() * Math.PI * 2,
+      spin: (Math.random() - 0.5) * 4,
+    });
+  }
+
+  _spawnBurst(x, y, color, count, speed) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const v = (0.35 + Math.random() * 0.65) * speed;
+      this.particles.push({
+        x,
+        y,
+        vx: Math.cos(a) * v,
+        vy: Math.sin(a) * v,
+        life: 0.35 + Math.random() * 0.25,
+        maxLife: 0.6,
+        size: 2 + Math.random() * 3.5,
+        color,
+      });
+    }
+  }
+
+  _updateParticles(dt) {
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= 0.94;
+      p.vy *= 0.94;
+      p.life -= dt;
+      if (p.life <= 0) this.particles.splice(i, 1);
+    }
+  }
+
+  render() {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.clearRect(0, 0, this.width, this.height);
+
+    // Subtle camera shake
+    if (this.shake > 0.2) {
+      ctx.translate(
+        (Math.random() - 0.5) * this.shake,
+        (Math.random() - 0.5) * this.shake
+      );
+    }
+
+    this._drawGrid(ctx);
+    this._drawShards(ctx);
+    this._drawParticles(ctx);
+    this._drawPlayer(ctx);
+
+    ctx.restore();
+  }
+
+  _drawGrid(ctx) {
+    const spacing = 48;
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.045)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+
+    for (let x = 0; x <= this.width; x += spacing) {
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, this.height);
+    }
+    for (let y = 0; y <= this.height; y += spacing) {
+      ctx.moveTo(0, y);
+      ctx.lineTo(this.width, y);
+    }
+    ctx.stroke();
+
+    // Containment center ring
+    ctx.strokeStyle = "rgba(255, 140, 43, 0.08)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(this.width / 2, this.height / 2, Math.min(this.width, this.height) * 0.28, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  _drawShards(ctx) {
+    for (const s of this.shards) {
+      const style = PHASES[s.phase];
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.rotate(s.rot);
+      ctx.shadowColor = style.glow;
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = style.color;
+      ctx.beginPath();
+      if (s.phase === "CU") {
+        // Diamond shard for Copper
+        ctx.moveTo(0, -s.radius);
+        ctx.lineTo(s.radius * 0.85, 0);
+        ctx.lineTo(0, s.radius);
+        ctx.lineTo(-s.radius * 0.85, 0);
+      } else {
+        // Square/plate shard for Steel
+        const r = s.radius * 0.82;
+        ctx.rect(-r, -r, r * 2, r * 2);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  _drawParticles(ctx) {
+    for (const p of this.particles) {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  _drawPlayer(ctx) {
+    const p = this.player;
+    const style = PHASES[p.phase];
+    const ratio = p.halfLife / CONFIG.player.maxHalfLife;
+
+    ctx.save();
+    ctx.translate(p.x, p.y);
+
+    // Pulse ring on flip
+    if (p.pulse > 0) {
+      ctx.strokeStyle = style.color;
+      ctx.globalAlpha = p.pulse * 0.7;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius + 8 + (1 - p.pulse) * 26, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    // Half-life radial stability arc
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(0, 0, p.radius + 10, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = style.color;
+    ctx.beginPath();
+    ctx.arc(0, 0, p.radius + 10, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+    ctx.stroke();
+
+    // Bimetallic core
+    const grad = ctx.createRadialGradient(-5, -5, 3, 0, 0, p.radius);
+    grad.addColorStop(0, style.core);
+    grad.addColorStop(1, style.color);
+
+    ctx.shadowColor = style.glow;
+    ctx.shadowBlur = 24;
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Phase symbol
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#0b0e13";
+    ctx.font = "800 12px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(style.label, 0, 1);
+
+    ctx.restore();
+  }
+
+  _syncUI() {
+    const { menu, pause, gameover, hud, finalScore, bestScore } = this.ui;
+    menu.classList.toggle("hidden", this.state !== "menu");
+    pause.classList.toggle("hidden", this.state !== "paused");
+    gameover.classList.toggle("hidden", this.state !== "gameover");
+    hud.classList.toggle("hidden", this.state === "menu");
+
+    if (this.state === "gameover") {
+      finalScore.textContent = String(this.score);
+      bestScore.textContent = String(this.bestScore);
+    }
+
+    this._syncHUD();
+  }
+
+  _syncHUD() {
+    const { score, phase, halfLife, integrity } = this.ui;
+    score.textContent = String(this.score);
+    const p = PHASES[this.player.phase];
+    phase.textContent = p.label;
+    phase.className = `hud-value ${this.player.phase === "CU" ? "phase-cu" : "phase-fe"}`;
+    halfLife.style.width = `${Math.max(0, this.player.halfLife)}%`;
+    halfLife.style.background =
+      this.player.phase === "CU"
+        ? "linear-gradient(90deg, #ff8c2b, #ffc15e)"
+        : "linear-gradient(90deg, #4fc3f7, #9ce1ff)";
+    integrity.textContent = `${Math.round(this.player.integrity)}%`;
+  }
+}
