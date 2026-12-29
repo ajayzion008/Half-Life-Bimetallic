@@ -1,17 +1,20 @@
-import { CONFIG, PHASES } from "./config.js";
+import { CONFIG, LEVELS, PHASES } from "./config.js";
 import { InputManager } from "./input.js";
+import { SoundManager } from "./audio.js";
 
 export class Game {
   constructor(canvas, ui) {
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d");
     this.ui = ui;
+    this.sound = new SoundManager();
 
     this.width = window.innerWidth;
     this.height = window.innerHeight;
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     this.state = "menu"; // menu | playing | paused | gameover
+    this.selectedLevelIndex = 1;
     this.rafId = null;
     this.lastTime = 0;
     this.elapsed = 0;
@@ -35,6 +38,13 @@ export class Game {
 
     this.shards = [];
     this.particles = [];
+    this.cyclotronParticles = Array.from({ length: 42 }, (_, i) => ({
+      angle: (Math.PI * 2 * i) / 42,
+      radiusRatio: 0.12 + (i % 7) * 0.055,
+      speed: 0.75 + (i % 5) * 0.28,
+      phase: i % 2 === 0 ? "CU" : "FE",
+      size: 2 + (i % 3),
+    }));
 
     this.input = new InputManager(
       this.canvas,
@@ -91,7 +101,16 @@ export class Game {
     this.player.pulse = 0;
   }
 
+  setLevel(index) {
+    this.selectedLevelIndex = Math.max(0, Math.min(LEVELS.length - 1, index));
+    const lvl = LEVELS[this.selectedLevelIndex];
+    if (this.ui.selectedLevelBadge) {
+      this.ui.selectedLevelBadge.textContent = `ACTIVE: ${lvl.code} — ${lvl.name}`;
+    }
+  }
+
   start() {
+    this.sound.playStart();
     this._resetEntities();
     this.state = "playing";
     this._syncUI();
@@ -115,12 +134,14 @@ export class Game {
   flipPhase() {
     this.player.phase = this.player.phase === "CU" ? "FE" : "CU";
     this.player.pulse = 1;
+    this.sound.playFlip(this.player.phase === "CU");
     const p = PHASES[this.player.phase];
     this._spawnBurst(this.player.x, this.player.y, p.color, 10, 140);
     this._syncHUD();
   }
 
   _gameOver() {
+    this.sound.playGameOver();
     this.state = "gameover";
     if (this.score > this.bestScore) {
       this.bestScore = this.score;
@@ -194,8 +215,9 @@ export class Game {
     this.shake = Math.max(0, this.shake - dt * 28);
 
     // Half-life decay
+    const level = LEVELS[this.selectedLevelIndex];
     const difficulty = Math.min(1, this.score / 250);
-    this.player.halfLife -= (CONFIG.player.decayPerSecond + difficulty * 3.5) * dt;
+    this.player.halfLife -= (CONFIG.player.decayPerSecond + difficulty * 3.5) * level.decayMult * dt;
     if (this.player.halfLife <= 0) {
       this.player.halfLife = 0;
       this._gameOver();
@@ -205,10 +227,11 @@ export class Game {
     // Spawn shards
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0) {
-      this._spawnShard(difficulty);
+      this._spawnShard(difficulty, level.speedMult);
       const interval =
-        CONFIG.spawn.baseInterval -
-        difficulty * (CONFIG.spawn.baseInterval - CONFIG.spawn.minInterval);
+        (CONFIG.spawn.baseInterval -
+          difficulty * (CONFIG.spawn.baseInterval - CONFIG.spawn.minInterval)) *
+        level.spawnMult;
       this.spawnTimer = interval;
     }
 
@@ -225,11 +248,13 @@ export class Game {
           this.score += 10;
           this.player.halfLife = Math.min(CONFIG.player.maxHalfLife, this.player.halfLife + 16);
           this.player.integrity = Math.min(CONFIG.player.maxIntegrity, this.player.integrity + 2);
+          this.sound.playAbsorb();
           this._spawnBurst(s.x, s.y, PHASES[s.phase].color, 14, 180);
         } else {
           this.player.integrity = Math.max(0, this.player.integrity - 20);
           this.player.halfLife = Math.max(0, this.player.halfLife - 8);
           this.shake = 10;
+          this.sound.playDamage();
           this._spawnBurst(s.x, s.y, "#ff4d5a", 16, 220);
           if (this.player.integrity <= 0) {
             this._gameOver();
@@ -249,7 +274,7 @@ export class Game {
     this._syncHUD();
   }
 
-  _spawnShard(difficulty) {
+  _spawnShard(difficulty, speedMult = 1) {
     const edge = Math.floor(Math.random() * 4);
     const pad = 28;
     let x = 0;
@@ -271,9 +296,10 @@ export class Game {
 
     const angle = Math.atan2(this.player.y - y, this.player.x - x) + (Math.random() - 0.5) * 0.35;
     const speed =
-      CONFIG.spawn.minSpeed +
-      Math.random() * (CONFIG.spawn.maxSpeed - CONFIG.spawn.minSpeed) +
-      difficulty * 90;
+      (CONFIG.spawn.minSpeed +
+        Math.random() * (CONFIG.spawn.maxSpeed - CONFIG.spawn.minSpeed) +
+        difficulty * 90) *
+      speedMult;
 
     this.shards.push({
       x,
@@ -330,9 +356,111 @@ export class Game {
     }
 
     this._drawGrid(ctx);
-    this._drawShards(ctx);
-    this._drawParticles(ctx);
-    this._drawPlayer(ctx);
+    if (this.state === "menu") {
+      this._drawCyclotron(ctx);
+    } else {
+      this._drawShards(ctx);
+      this._drawParticles(ctx);
+      this._drawPlayer(ctx);
+    }
+
+    ctx.restore();
+  }
+
+  _drawCyclotron(ctx) {
+    const cx = this.width / 2;
+    const cy = this.height / 2;
+    const baseR = Math.min(this.width, this.height) * 0.44;
+    const t = this.elapsed;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // Outer ambient glow
+    const bgGlow = ctx.createRadialGradient(0, 0, baseR * 0.05, 0, 0, baseR * 1.15);
+    bgGlow.addColorStop(0, "rgba(79, 195, 247, 0.16)");
+    bgGlow.addColorStop(0.45, "rgba(255, 140, 43, 0.08)");
+    bgGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = bgGlow;
+    ctx.beginPath();
+    ctx.arc(0, 0, baseR * 1.15, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Concentric accelerator rings
+    for (let i = 1; i <= 5; i++) {
+      const r = baseR * (i * 0.19);
+      ctx.strokeStyle = i % 2 === 0 ? "rgba(79, 195, 247, 0.22)" : "rgba(255, 140, 43, 0.22)";
+      ctx.lineWidth = i === 5 ? 2.5 : 1.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Rotating cyclotron D-electrodes / magnetic coils
+    ctx.save();
+    ctx.rotate(t * 0.28);
+    for (let i = 0; i < 6; i++) {
+      const a = (Math.PI * 2 * i) / 6;
+      ctx.save();
+      ctx.rotate(a);
+      ctx.strokeStyle = i % 2 === 0 ? "rgba(255, 140, 43, 0.55)" : "rgba(79, 195, 247, 0.55)";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(0, 0, baseR * 0.76, -0.28, 0.28);
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(baseR * 0.22, 0);
+      ctx.lineTo(baseR * 0.96, 0);
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // Counter-rotating segmented inner ring
+    ctx.save();
+    ctx.rotate(-t * 0.55);
+    ctx.setLineDash([14, 10]);
+    ctx.strokeStyle = "rgba(79, 195, 247, 0.5)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, baseR * 0.38, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // Orbiting Cu / Fe particle beams
+    for (const cp of this.cyclotronParticles) {
+      const angle = cp.angle + t * cp.speed;
+      const r = baseR * cp.radiusRatio * 1.9;
+      const px = Math.cos(angle) * r;
+      const py = Math.sin(angle) * r;
+      const style = PHASES[cp.phase];
+
+      ctx.strokeStyle = style.glow;
+      ctx.lineWidth = cp.size * 0.8;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, angle - 0.18, angle);
+      ctx.stroke();
+
+      ctx.fillStyle = style.core;
+      ctx.beginPath();
+      ctx.arc(px, py, cp.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Pulsing central bimetallic core
+    const pulse = 1 + Math.sin(t * 2.8) * 0.08;
+    const coreGrad = ctx.createRadialGradient(0, 0, 4, 0, 0, 34 * pulse);
+    coreGrad.addColorStop(0, "#ffffff");
+    coreGrad.addColorStop(0.45, "#ff8c2b");
+    coreGrad.addColorStop(1, "rgba(79, 195, 247, 0)");
+    ctx.fillStyle = coreGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, 34 * pulse, 0, Math.PI * 2);
+    ctx.fill();
 
     ctx.restore();
   }

@@ -175,6 +175,148 @@ body {
   width: min(380px, 100%);
 }
 
+.panel-wide {
+  width: min(640px, 100%);
+}
+
+/* Futuristic Cyclotron Menu */
+.menu-overlay {
+  background: radial-gradient(circle at 50% 50%, rgba(12, 18, 28, 0.25) 0%, rgba(6, 9, 14, 0.72) 78%);
+  backdrop-filter: blur(1.5px);
+}
+
+.menu-stage {
+  width: min(560px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: clamp(20px, 4vw, 36px);
+}
+
+.title-hero {
+  font-size: clamp(2.1rem, 6vw, 3.6rem);
+  letter-spacing: 0.08em;
+  text-shadow:
+    0 0 24px rgba(255, 140, 43, 0.35),
+    0 0 42px rgba(79, 195, 247, 0.2);
+  animation: titlePulse 3.6s ease-in-out infinite;
+}
+
+@keyframes titlePulse {
+  0%, 100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.18);
+  }
+}
+
+.level-badge {
+  margin-top: -2px;
+  margin-bottom: 24px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(79, 195, 247, 0.35);
+  background: rgba(12, 20, 32, 0.72);
+  color: var(--fe);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+.menu-actions {
+  width: min(320px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.menu-btn {
+  width: 100%;
+  padding: 14px 24px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(12, 17, 25, 0.76);
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: transform 0.14s ease, border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+
+.menu-btn:hover {
+  transform: translateY(-2px);
+  border-color: var(--fe);
+  background: rgba(79, 195, 247, 0.14);
+  box-shadow: 0 0 24px rgba(79, 195, 247, 0.25);
+}
+
+.menu-btn-primary {
+  background: linear-gradient(135deg, #ff8c2b 0%, #ffad42 100%);
+  color: #0b0e13;
+  border-color: transparent;
+  box-shadow: 0 0 28px rgba(255, 140, 43, 0.42);
+}
+
+.menu-btn-primary:hover {
+  background: linear-gradient(135deg, #ff9d42 0%, #ffc066 100%);
+  border-color: transparent;
+  box-shadow: 0 0 36px rgba(255, 140, 43, 0.65);
+}
+
+.levels-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  margin-bottom: 22px;
+  text-align: left;
+}
+
+.level-card {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px;
+  cursor: pointer;
+  color: var(--text);
+  transition: border-color 0.15s, background 0.15s, transform 0.12s;
+}
+
+.level-card:hover {
+  transform: translateY(-1px);
+  border-color: var(--fe);
+  background: rgba(79, 195, 247, 0.08);
+}
+
+.level-card.active {
+  border-color: var(--cu);
+  background: rgba(255, 140, 43, 0.12);
+  box-shadow: 0 0 18px rgba(255, 140, 43, 0.2);
+}
+
+.level-card-code {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: var(--cu);
+  margin-bottom: 4px;
+}
+
+.level-card-name {
+  font-size: 1rem;
+  font-weight: 800;
+  margin-bottom: 4px;
+}
+
+.level-card-desc {
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
 .eyebrow {
   font-size: 0.72rem;
   letter-spacing: 0.2em;

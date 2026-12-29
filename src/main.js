@@ -1,4 +1,5 @@
 import { Game } from "./game.js";
+import { LEVELS } from "./config.js";
 
 const canvas = document.getElementById("game-canvas");
 
@@ -9,16 +10,88 @@ const ui = {
   halfLife: document.getElementById("hud-halflife"),
   integrity: document.getElementById("hud-integrity"),
   menu: document.getElementById("overlay-menu"),
+  levels: document.getElementById("overlay-levels"),
+  instructions: document.getElementById("overlay-instructions"),
   pause: document.getElementById("overlay-pause"),
   gameover: document.getElementById("overlay-gameover"),
   finalScore: document.getElementById("final-score"),
   bestScore: document.getElementById("best-score"),
+  selectedLevelBadge: document.getElementById("selected-level-badge"),
+  soundLabel: document.getElementById("btn-sound-label"),
+  soundBtn: document.getElementById("btn-sound"),
 };
 
 const game = new Game(canvas, ui);
 game.startIdleLoop();
 
-document.getElementById("btn-start").addEventListener("click", () => game.start());
+const levelsGrid = document.getElementById("levels-grid");
+
+function renderLevels() {
+  levelsGrid.innerHTML = "";
+  LEVELS.forEach((level, idx) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `level-card${idx === game.selectedLevelIndex ? " active" : ""}`;
+    btn.innerHTML = `
+      <div class="level-card-code">${level.code}</div>
+      <div class="level-card-name">${level.name}</div>
+      <div class="level-card-desc">${level.desc}</div>
+    `;
+    btn.addEventListener("click", () => {
+      game.sound.playClick();
+      game.setLevel(idx);
+      renderLevels();
+      ui.levels.classList.add("hidden");
+      ui.menu.classList.remove("hidden");
+    });
+    levelsGrid.appendChild(btn);
+  });
+}
+
+function updateLevelBadge() {
+  const lvl = LEVELS[game.selectedLevelIndex];
+  ui.selectedLevelBadge.textContent = `ACTIVE: ${lvl.code} — ${lvl.name}`;
+}
+
+renderLevels();
+updateLevelBadge();
+
+document.getElementById("btn-start").addEventListener("click", () => {
+  ui.levels.classList.add("hidden");
+  ui.instructions.classList.add("hidden");
+  game.start();
+});
+
+document.getElementById("btn-levels").addEventListener("click", () => {
+  game.sound.playClick();
+  ui.menu.classList.add("hidden");
+  ui.levels.classList.remove("hidden");
+});
+
+document.getElementById("btn-levels-back").addEventListener("click", () => {
+  game.sound.playClick();
+  ui.levels.classList.add("hidden");
+  ui.menu.classList.remove("hidden");
+});
+
+document.getElementById("btn-instructions").addEventListener("click", () => {
+  game.sound.playClick();
+  ui.menu.classList.add("hidden");
+  ui.instructions.classList.remove("hidden");
+});
+
+document.getElementById("btn-instructions-back").addEventListener("click", () => {
+  game.sound.playClick();
+  ui.instructions.classList.add("hidden");
+  ui.menu.classList.remove("hidden");
+});
+
+ui.soundBtn.addEventListener("click", () => {
+  const on = game.sound.toggle();
+  ui.soundLabel.textContent = on ? "SOUND: ON" : "SOUND: OFF";
+  ui.soundBtn.setAttribute("aria-pressed", String(on));
+});
+
 document.getElementById("btn-pause").addEventListener("click", () => game.pause());
 document.getElementById("btn-resume").addEventListener("click", () => game.resume());
 document.getElementById("btn-restart-pause").addEventListener("click", () => game.start());

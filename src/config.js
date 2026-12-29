@@ -15,6 +15,45 @@ export const PHASES = {
   },
 };
 
+export const LEVELS = [
+  {
+    id: 0,
+    code: "SECTOR 01",
+    name: "CALIBRATION",
+    desc: "Low decay, steady isotope stream.",
+    decayMult: 0.75,
+    speedMult: 0.85,
+    spawnMult: 1.18,
+  },
+  {
+    id: 1,
+    code: "SECTOR 02",
+    name: "INDUCTION",
+    desc: "Standard bimetallic containment.",
+    decayMult: 1.0,
+    speedMult: 1.0,
+    spawnMult: 1.0,
+  },
+  {
+    id: 2,
+    code: "SECTOR 03",
+    name: "RESONANCE",
+    desc: "Faster shards and rapid decay.",
+    decayMult: 1.25,
+    speedMult: 1.22,
+    spawnMult: 0.82,
+  },
+  {
+    id: 3,
+    code: "SECTOR 04",
+    name: "CRITICALITY",
+    desc: "Maximum cyclotron load.",
+    decayMult: 1.5,
+    speedMult: 1.4,
+    spawnMult: 0.68,
+  },
+];
+
 export const CONFIG = {
   maxDt: 0.05,
   player: {
