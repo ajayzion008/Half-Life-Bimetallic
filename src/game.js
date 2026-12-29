@@ -982,6 +982,7 @@ export class Game {
     const {
       score,
       phase,
+      level,
       latches,
       halfLife,
       integrity,
@@ -1009,6 +1010,7 @@ export class Game {
       }
     }
     score.textContent = String(this.score);
+    if (level) level.textContent = `${this.selectedLevelIndex + 1}/${LEVELS.length}`;
     if (latches) latches.textContent = `${this.lab.activatedLatches.size}/4`;
     const p = PHASES[this.player.phase];
     phase.textContent = p.label;

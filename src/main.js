@@ -7,6 +7,7 @@ const ui = {
   hud: document.getElementById("hud"),
   score: document.getElementById("hud-score"),
   phase: document.getElementById("hud-phase"),
+  level: document.getElementById("hud-level"),
   latches: document.getElementById("hud-latches"),
   halfLife: document.getElementById("hud-halflife"),
   integrity: document.getElementById("hud-integrity"),
