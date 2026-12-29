@@ -1,6 +1,7 @@
 import { CONFIG, LEVELS, PHASES } from "./config.js";
 import { InputManager } from "./input.js";
 import { SoundManager } from "./audio.js";
+import { LabEnvironment } from "./lab.js";
 
 export class Game {
   constructor(canvas, ui) {
@@ -8,6 +9,7 @@ export class Game {
     this.ctx = canvas.getContext("2d");
     this.ui = ui;
     this.sound = new SoundManager();
+    this.lab = new LabEnvironment();
 
     this.width = window.innerWidth;
     this.height = window.innerHeight;
@@ -172,6 +174,7 @@ export class Game {
 
   update(dt) {
     this.elapsed += dt;
+    this.lab.update(dt);
 
     if (this.state !== "playing") {
       // Gentle ambient particle updates
@@ -355,7 +358,7 @@ export class Game {
       );
     }
 
-    this._drawGrid(ctx);
+    this.lab.render(ctx, this.width, this.height, this.elapsed, this.state === "menu");
     if (this.state === "menu") {
       this._drawCyclotron(ctx);
     } else {

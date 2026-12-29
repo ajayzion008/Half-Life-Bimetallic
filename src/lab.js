@@ -1,0 +1,294 @@
+import { PHASES } from "./config.js";
+
+export class LabEnvironment {
+  constructor() {
+    this.ambientParticles = Array.from({ length: 55 }, (_, i) => ({
+      x: Math.random(),
+      y: Math.random(),
+      vx: (Math.random() - 0.5) * 0.015,
+      vy: -0.012 - Math.random() * 0.025,
+      size: 1 + Math.random() * 2.2,
+      phase: i % 2 === 0 ? "CU" : "FE",
+      alpha: 0.25 + Math.random() * 0.55,
+      wobble: Math.random() * Math.PI * 2,
+    }));
+
+    this.circuits = this._buildCircuits();
+  }
+
+  _buildCircuits() {
+    // Normalized radial circuit traces from chamber edges toward the center
+    const paths = [];
+    const count = 10;
+    for (let i = 0; i < count; i++) {
+      const side = i % 2 === 0 ? "CU" : "FE";
+      const angle = (Math.PI * 2 * i) / count + 0.18;
+      paths.push({
+        angle,
+        phase: side,
+        speed: 0.28 + (i % 3) * 0.12,
+        offset: (i * 0.23) % 1,
+        bend: i % 2 === 0 ? 0.14 : -0.14,
+      });
+    }
+    return paths;
+  }
+
+  update(dt) {
+    for (const p of this.ambientParticles) {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.wobble += dt * 2.2;
+      if (p.y < -0.05) {
+        p.y = 1.05;
+        p.x = Math.random();
+      }
+      if (p.x < -0.05) p.x = 1.05;
+      if (p.x > 1.05) p.x = -0.05;
+    }
+  }
+
+  render(ctx, width, height, elapsed, isMenu) {
+    const cx = width / 2;
+    const cy = height / 2;
+    const baseR = Math.min(width, height) * 0.42;
+
+    this._drawMetallicDeck(ctx, width, height);
+    this._drawGlowingCircuits(ctx, cx, cy, baseR, elapsed);
+    this._drawThermalMachines(ctx, width, height, elapsed);
+    this._drawContainmentRings(ctx, cx, cy, baseR, elapsed, isMenu);
+    this._drawAmbientParticles(ctx, width, height, elapsed);
+  }
+
+  _drawMetallicDeck(ctx, width, height) {
+    // Base lab floor gradient
+    const bg = ctx.createRadialGradient(
+      width / 2,
+      height / 2,
+      Math.min(width, height) * 0.08,
+      width / 2,
+      height / 2,
+      Math.max(width, height) * 0.72
+    );
+    bg.addColorStop(0, "#192331");
+    bg.addColorStop(0.55, "#101620");
+    bg.addColorStop(1, "#080b10");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, width, height);
+
+    // Metallic floor plate grid
+    const tile = 72;
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.045)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = 0; x <= width; x += tile) {
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, height);
+    }
+    for (let y = 0; y <= height; y += tile) {
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y);
+    }
+    ctx.stroke();
+
+    // Raised metallic platforms in the four corners
+    const pw = Math.min(200, width * 0.22);
+    const ph = Math.min(92, height * 0.14);
+    const pad = 20;
+    const platforms = [
+      { x: pad, y: pad, color: "rgba(255, 140, 43, 0.35)" },
+      { x: width - pw - pad, y: pad, color: "rgba(79, 195, 247, 0.35)" },
+      { x: pad, y: height - ph - pad, color: "rgba(79, 195, 247, 0.35)" },
+      { x: width - pw - pad, y: height - ph - pad, color: "rgba(255, 140, 43, 0.35)" },
+    ];
+
+    for (const pl of platforms) {
+      ctx.save();
+      ctx.fillStyle = "rgba(24, 32, 44, 0.72)";
+      ctx.strokeStyle = "rgba(180, 200, 225, 0.14)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(pl.x, pl.y, pw, ph, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      // Accent edge strip
+      ctx.fillStyle = pl.color;
+      ctx.fillRect(pl.x + 12, pl.y + ph - 4, pw - 24, 2);
+
+      // Corner rivets
+      ctx.fillStyle = "rgba(220, 232, 245, 0.22)";
+      const r = 2;
+      ctx.beginPath();
+      ctx.arc(pl.x + 10, pl.y + 10, r, 0, Math.PI * 2);
+      ctx.arc(pl.x + pw - 10, pl.y + 10, r, 0, Math.PI * 2);
+      ctx.arc(pl.x + 10, pl.y + ph - 10, r, 0, Math.PI * 2);
+      ctx.arc(pl.x + pw - 10, pl.y + ph - 10, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  _drawGlowingCircuits(ctx, cx, cy, baseR, elapsed) {
+    for (const c of this.circuits) {
+      const style = PHASES[c.phase];
+      const rStart = baseR * 0.42;
+      const rMid = baseR * 0.88;
+      const rEnd = baseR * 1.45;
+
+      const x0 = cx + Math.cos(c.angle) * rStart;
+      const y0 = cy + Math.sin(c.angle) * rStart;
+      const x1 = cx + Math.cos(c.angle) * rMid;
+      const y1 = cy + Math.sin(c.angle) * rMid;
+      const x2 = cx + Math.cos(c.angle + c.bend) * rEnd;
+      const y2 = cy + Math.sin(c.angle + c.bend) * rEnd;
+
+      // Base trace
+      ctx.strokeStyle = c.phase === "CU" ? "rgba(255, 140, 43, 0.16)" : "rgba(79, 195, 247, 0.16)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      // Traveling energy pulse along trace
+      const t = (elapsed * c.speed + c.offset) % 1;
+      let px, py;
+      if (t < 0.5) {
+        const u = t * 2;
+        px = x0 + (x1 - x0) * u;
+        py = y0 + (y1 - y0) * u;
+      } else {
+        const u = (t - 0.5) * 2;
+        px = x1 + (x2 - x1) * u;
+        py = y1 + (y2 - y1) * u;
+      }
+
+      ctx.save();
+      ctx.shadowColor = style.color;
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = style.core;
+      ctx.beginPath();
+      ctx.arc(px, py, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  _drawThermalMachines(ctx, width, height, elapsed) {
+    if (width < 520) return;
+
+    const machineW = 54;
+    const machineH = Math.min(220, height * 0.36);
+    const cy = height / 2;
+    const pulse = 0.72 + Math.sin(elapsed * 3.4) * 0.28;
+
+    const machines = [
+      { x: 18, phase: "CU" },
+      { x: width - machineW - 18, phase: "FE" },
+    ];
+
+    for (const m of machines) {
+      const style = PHASES[m.phase];
+      const top = cy - machineH / 2;
+
+      ctx.save();
+      // Chassis
+      ctx.fillStyle = "rgba(18, 25, 36, 0.9)";
+      ctx.strokeStyle = "rgba(180, 200, 225, 0.2)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(m.x, top, machineW, machineH, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      // Glowing thermal core chamber
+      const coreH = machineH - 44;
+      ctx.fillStyle = "rgba(8, 11, 16, 0.85)";
+      ctx.fillRect(m.x + 12, top + 22, machineW - 24, coreH);
+
+      const coreGrad = ctx.createLinearGradient(0, top + 22, 0, top + 22 + coreH);
+      coreGrad.addColorStop(0, style.color);
+      coreGrad.addColorStop(0.5, style.core);
+      coreGrad.addColorStop(1, style.color);
+
+      ctx.globalAlpha = pulse * 0.85;
+      ctx.shadowColor = style.color;
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = coreGrad;
+      ctx.fillRect(m.x + 16, top + 28, machineW - 32, coreH - 12);
+      ctx.globalAlpha = 1;
+      ctx.shadowBlur = 0;
+
+      // Cooling vent slats
+      ctx.fillStyle = "rgba(10, 14, 20, 0.8)";
+      for (let y = top + 36; y < top + machineH - 28; y += 16) {
+        ctx.fillRect(m.x + 10, y, machineW - 20, 4);
+      }
+
+      // Status indicator LED
+      ctx.fillStyle = style.core;
+      ctx.beginPath();
+      ctx.arc(m.x + machineW / 2, top + 11, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+  }
+
+  _drawContainmentRings(ctx, cx, cy, baseR, elapsed, isMenu) {
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // Outer brushed steel containment ring
+    ctx.strokeStyle = "rgba(160, 185, 210, 0.14)";
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.arc(0, 0, baseR * 0.92, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Tick marks around outer ring
+    ctx.save();
+    ctx.rotate(elapsed * 0.06);
+    for (let i = 0; i < 36; i++) {
+      const a = (Math.PI * 2 * i) / 36;
+      const major = i % 6 === 0;
+      ctx.strokeStyle = major ? "rgba(255, 140, 43, 0.45)" : "rgba(79, 195, 247, 0.2)";
+      ctx.lineWidth = major ? 2.5 : 1;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * (baseR * 0.87), Math.sin(a) * (baseR * 0.87));
+      ctx.lineTo(Math.cos(a) * (baseR * (major ? 0.97 : 0.93)), Math.sin(a) * (baseR * (major ? 0.97 : 0.93)));
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Inner counter-rotating containment arc
+    ctx.save();
+    ctx.rotate(-elapsed * (isMenu ? 0.35 : 0.18));
+    ctx.strokeStyle = "rgba(79, 195, 247, 0.32)";
+    ctx.lineWidth = 3;
+    ctx.setLineDash([28, 22]);
+    ctx.beginPath();
+    ctx.arc(0, 0, baseR * 0.62, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  _drawAmbientParticles(ctx, width, height, elapsed) {
+    for (const p of this.ambientParticles) {
+      const style = PHASES[p.phase];
+      const x = p.x * width + Math.sin(elapsed + p.wobble) * 6;
+      const y = p.y * height;
+      ctx.globalAlpha = p.alpha;
+      ctx.fillStyle = style.core;
+      ctx.beginPath();
+      ctx.arc(x, y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+}
