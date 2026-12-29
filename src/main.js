@@ -27,6 +27,9 @@ const ui = {
   calFill: document.getElementById("hud-cal-fill"),
   alertOverheat: document.getElementById("alert-overheat"),
   alertCalibrated: document.getElementById("alert-calibrated"),
+  batCu: document.getElementById("hud-bat-cu"),
+  batFe: document.getElementById("hud-bat-fe"),
+  dashStatus: document.getElementById("hud-dash-status"),
 };
 
 const game = new Game(canvas, ui);

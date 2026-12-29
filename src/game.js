@@ -41,6 +41,10 @@ export class Game {
       facing: 0,
       walkCycle: 0,
       speedRatio: 0,
+      batteryCu: 100,
+      batteryFe: 100,
+      dashTimer: 0,
+      dashCooldown: 0,
     };
 
     this.shards = [];
@@ -80,6 +84,8 @@ export class Game {
       } else if (e.code === "KeyR" || e.code === "BracketRight") {
         this.strips.adjustTemperature(10);
         this._syncHUD();
+      } else if ((e.code === "ShiftLeft" || e.code === "ShiftRight") && !e.repeat) {
+        this.triggerDash();
       }
     });
 
@@ -130,6 +136,30 @@ export class Game {
     this.player.integrity = CONFIG.player.maxIntegrity;
     this.player.halfLife = CONFIG.player.maxHalfLife;
     this.player.pulse = 0;
+    this.player.batteryCu = 100;
+    this.player.batteryFe = 100;
+    this.player.dashTimer = 0;
+    this.player.dashCooldown = 0;
+  }
+
+  triggerDash() {
+    const p = this.player;
+    const batKey = p.phase === "CU" ? "batteryCu" : "batteryFe";
+    if (p.dashCooldown > 0 || p.dashTimer > 0 || p[batKey] < CONFIG.player.dashCost) return;
+
+    p[batKey] = Math.max(0, p[batKey] - CONFIG.player.dashCost);
+    p.dashTimer = CONFIG.player.dashDuration;
+    p.dashCooldown = CONFIG.player.dashCooldown;
+
+    const move = this.input.getMoveVector();
+    const angle = move.x !== 0 || move.y !== 0 ? Math.atan2(move.y, move.x) : p.facing;
+    p.facing = angle;
+    p.vx = Math.cos(angle) * CONFIG.player.dashSpeed;
+    p.vy = Math.sin(angle) * CONFIG.player.dashSpeed;
+
+    this.sound.playDash();
+    this._spawnBurst(p.x, p.y, PHASES[p.phase].color, 12, 190);
+    this._syncHUD();
   }
 
   setLevel(index) {
@@ -227,29 +257,54 @@ export class Game {
       }
     }
 
-    // Smooth technician movement with acceleration & deceleration
-    const move = this.input.getMoveVector();
-    let targetVx = 0;
-    let targetVy = 0;
-
-    if (move.x !== 0 || move.y !== 0) {
-      targetVx = move.x * CONFIG.player.speed;
-      targetVy = move.y * CONFIG.player.speed;
-    } else if (this.input.pointerActive) {
-      const dx = this.input.pointerX - this.player.x;
-      const dy = this.input.pointerY - this.player.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist > 6) {
-        const step = Math.min(dist * 6, CONFIG.player.speed);
-        targetVx = (dx / dist) * step;
-        targetVy = (dy / dist) * step;
-      }
+    // Dash & dual battery recovery / consumption
+    if (this.player.dashCooldown > 0) {
+      this.player.dashCooldown = Math.max(0, this.player.dashCooldown - dt);
     }
 
-    const accel = move.x !== 0 || move.y !== 0 || this.input.pointerActive ? 14 : 10;
-    const blend = Math.min(1, accel * dt);
-    this.player.vx += (targetVx - this.player.vx) * blend;
-    this.player.vy += (targetVy - this.player.vy) * blend;
+    const activeKey = this.player.phase === "CU" ? "batteryCu" : "batteryFe";
+    const passiveKey = this.player.phase === "CU" ? "batteryFe" : "batteryCu";
+    const isMoving = Math.hypot(this.player.vx, this.player.vy) > 40;
+
+    if (this.player.dashTimer > 0) {
+      this.player.dashTimer = Math.max(0, this.player.dashTimer - dt);
+      this._spawnBurst(this.player.x, this.player.y, PHASES[this.player.phase].core, 2, 70);
+    } else {
+      // Active cell drains slightly while moving, otherwise recovers slowly
+      if (isMoving) {
+        this.player[activeKey] = Math.max(0, this.player[activeKey] - 4.5 * dt);
+      } else {
+        this.player[activeKey] = Math.min(100, this.player[activeKey] + 10 * dt);
+      }
+      // Inactive cell recovers faster
+      this.player[passiveKey] = Math.min(100, this.player[passiveKey] + 22 * dt);
+    }
+
+    // Smooth technician movement with acceleration & deceleration
+    if (this.player.dashTimer <= 0) {
+      const move = this.input.getMoveVector();
+      let targetVx = 0;
+      let targetVy = 0;
+
+      if (move.x !== 0 || move.y !== 0) {
+        targetVx = move.x * CONFIG.player.speed;
+        targetVy = move.y * CONFIG.player.speed;
+      } else if (this.input.pointerActive) {
+        const dx = this.input.pointerX - this.player.x;
+        const dy = this.input.pointerY - this.player.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 6) {
+          const step = Math.min(dist * 6, CONFIG.player.speed);
+          targetVx = (dx / dist) * step;
+          targetVy = (dy / dist) * step;
+        }
+      }
+
+      const accel = move.x !== 0 || move.y !== 0 || this.input.pointerActive ? 14 : 10;
+      const blend = Math.min(1, accel * dt);
+      this.player.vx += (targetVx - this.player.vx) * blend;
+      this.player.vy += (targetVy - this.player.vy) * blend;
+    }
 
     this.player.x += this.player.vx * dt;
     this.player.y += this.player.vy * dt;
@@ -775,7 +830,21 @@ export class Game {
       calFill,
       alertOverheat,
       alertCalibrated,
+      batCu,
+      batFe,
+      dashStatus,
     } = this.ui;
+    if (batCu) batCu.style.width = `${Math.round(this.player.batteryCu)}%`;
+    if (batFe) batFe.style.width = `${Math.round(this.player.batteryFe)}%`;
+    if (dashStatus) {
+      if (this.player.dashCooldown > 0) {
+        dashStatus.textContent = `${this.player.dashCooldown.toFixed(1)}s`;
+        dashStatus.className = "dash-pill cooling";
+      } else {
+        dashStatus.textContent = "DASH READY";
+        dashStatus.className = "dash-pill";
+      }
+    }
     score.textContent = String(this.score);
     const p = PHASES[this.player.phase];
     phase.textContent = p.label;

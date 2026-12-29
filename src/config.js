@@ -59,6 +59,10 @@ export const CONFIG = {
   player: {
     radius: 20,
     speed: 360,
+    dashSpeed: 880,
+    dashDuration: 0.16,
+    dashCooldown: 1.1,
+    dashCost: 28,
     friction: 0.88,
     maxIntegrity: 100,
     maxHalfLife: 100,

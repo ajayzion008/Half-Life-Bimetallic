@@ -81,4 +81,8 @@ export class SoundManager {
     this._tone(523, 784, 0.16, "triangle", 0.08);
     setTimeout(() => this._tone(659, 1046, 0.24, "sine", 0.08), 110);
   }
+
+  playDash() {
+    this._tone(680, 180, 0.15, "sawtooth", 0.06);
+  }
 }
