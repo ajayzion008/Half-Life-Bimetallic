@@ -53,6 +53,7 @@ export class Game {
 
     this.shards = [];
     this.particles = [];
+    this.barriers = [];
     this.lab.resetLatches();
     this.cyclotronParticles = Array.from({ length: 42 }, (_, i) => ({
       angle: (Math.PI * 2 * i) / 42,
@@ -132,6 +133,7 @@ export class Game {
     this.shake = 0;
     this.shards = [];
     this.particles = [];
+    this.barriers = [];
     this.lab.resetLatches();
 
     this.player.x = this.width / 2;
@@ -348,8 +350,24 @@ export class Game {
     if (this.player.y < r) this.player.y = r;
     if (this.player.y > this.height - r) this.player.y = this.height - r;
 
+    // Update moving decaying particle trail behind technician
+    if (this.player.speedRatio > 0.25 && Math.random() < 0.45) {
+      const style = PHASES[this.player.phase];
+      this.particles.push({
+        x: this.player.x + (Math.random() - 0.5) * 10,
+        y: this.player.y + (Math.random() - 0.5) * 10,
+        vx: -this.player.vx * 0.15 + (Math.random() - 0.5) * 24,
+        vy: -this.player.vy * 0.15 + (Math.random() - 0.5) * 24,
+        life: 0.42,
+        maxLife: 0.42,
+        size: 3 + Math.random() * 2.5,
+        color: style.core,
+      });
+    }
+
     // Solid collision detection against lab thermal machines & corner platforms
     this._resolveLabCollisions();
+    this._updateBarriers(dt);
 
     // Check circuit latch activations (activate all 4 to win the level)
     const latchHit = this.lab.checkLatchActivation(
@@ -502,6 +520,64 @@ export class Game {
     }
   }
 
+  _updateBarriers(dt) {
+    const level = LEVELS[this.selectedLevelIndex];
+    if (level.hazards === false) {
+      this.barriers = [];
+      return;
+    }
+
+    const cycle = this.elapsed % 6;
+    const isOn = cycle < 3.6;
+    const cx = this.width / 2;
+    const cy = this.height / 2;
+    this.barriers = [
+      { x: cx - 10, y: cy - 150, w: 20, h: 72, active: isOn },
+      { x: cx - 10, y: cy + 78, w: 20, h: 72, active: !isOn },
+    ];
+
+    const p = this.player;
+    for (const b of this.barriers) {
+      if (!b.active) continue;
+      const nx = Math.max(b.x, Math.min(p.x, b.x + b.w));
+      const ny = Math.max(b.y, Math.min(p.y, b.y + b.h));
+      const dx = p.x - nx;
+      const dy = p.y - ny;
+      const dSq = dx * dx + dy * dy;
+      if (dSq < p.radius * p.radius) {
+        const d = Math.sqrt(dSq) || 0.001;
+        const overlap = p.radius - d;
+        p.x += (dx / d) * overlap;
+        p.y += (dy / d) * overlap;
+        p.vx += (dx / d) * 140 * dt * 10;
+        p.vy += (dy / d) * 140 * dt * 10;
+      }
+    }
+  }
+
+  _drawBarriers(ctx) {
+    for (const b of this.barriers) {
+      ctx.save();
+      if (b.active) {
+        ctx.fillStyle = "rgba(255, 77, 90, 0.32)";
+        ctx.strokeStyle = "#ff4d5a";
+        ctx.shadowColor = "#ff4d5a";
+        ctx.shadowBlur = 16;
+        ctx.lineWidth = 2;
+      } else {
+        ctx.fillStyle = "rgba(255, 255, 255, 0.04)";
+        ctx.strokeStyle = "rgba(255, 77, 90, 0.28)";
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 4]);
+      }
+      ctx.beginPath();
+      ctx.roundRect(b.x, b.y, b.w, b.h, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   render() {
     const ctx = this.ctx;
     ctx.save();
@@ -527,6 +603,7 @@ export class Game {
       this._drawCyclotron(ctx);
     } else {
       this.strips.render(ctx, this.width, this.height);
+      this._drawBarriers(ctx);
       this._drawShards(ctx);
       this._drawParticles(ctx);
       this._drawPlayer(ctx);
@@ -686,10 +763,11 @@ export class Game {
 
   _drawParticles(ctx) {
     for (const p of this.particles) {
-      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      const ratio = Math.max(0, p.life / p.maxLife);
+      ctx.globalAlpha = ratio;
       ctx.fillStyle = p.color;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, Math.max(0.5, p.size * ratio), 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.globalAlpha = 1;
