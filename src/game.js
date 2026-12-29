@@ -2,6 +2,7 @@ import { CONFIG, LEVELS, PHASES } from "./config.js";
 import { InputManager } from "./input.js";
 import { SoundManager } from "./audio.js";
 import { LabEnvironment } from "./lab.js";
+import { ThermalStripSystem } from "./strips.js";
 
 export class Game {
   constructor(canvas, ui) {
@@ -10,6 +11,7 @@ export class Game {
     this.ui = ui;
     this.sound = new SoundManager();
     this.lab = new LabEnvironment();
+    this.strips = new ThermalStripSystem();
 
     this.width = window.innerWidth;
     this.height = window.innerHeight;
@@ -65,7 +67,31 @@ export class Game {
     this.resize();
     this._resetEntities();
     this._bindResize();
+    this._bindStripControls();
     this._syncUI();
+  }
+
+  _bindStripControls() {
+    window.addEventListener("keydown", (e) => {
+      if (this.state !== "playing") return;
+      if (e.code === "KeyQ" || e.code === "BracketLeft") {
+        this.strips.adjustTemperature(-10);
+        this._syncHUD();
+      } else if (e.code === "KeyR" || e.code === "BracketRight") {
+        this.strips.adjustTemperature(10);
+        this._syncHUD();
+      }
+    });
+
+    this.canvas.addEventListener("pointerdown", (e) => {
+      if (this.state !== "playing") return;
+      this.strips.handlePointerDown(e.clientX, e.clientY, this.width, this.height);
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (this.state !== "playing") return;
+      this.strips.handlePointerMove(e.clientY);
+    });
+    window.addEventListener("pointerup", () => this.strips.handlePointerUp());
   }
 
   _bindResize() {
@@ -178,6 +204,7 @@ export class Game {
   update(dt) {
     this.elapsed += dt;
     this.lab.update(dt);
+    this.strips.update(dt);
 
     if (this.state !== "playing") {
       // Gentle ambient particle updates
@@ -378,6 +405,7 @@ export class Game {
     if (this.state === "menu") {
       this._drawCyclotron(ctx);
     } else {
+      this.strips.render(ctx, this.width, this.height);
       this._drawShards(ctx);
       this._drawParticles(ctx);
       this._drawPlayer(ctx);
@@ -704,11 +732,12 @@ export class Game {
   }
 
   _syncUI() {
-    const { menu, pause, gameover, hud, finalScore, bestScore } = this.ui;
+    const { menu, pause, gameover, hud, thermalBar, finalScore, bestScore } = this.ui;
     menu.classList.toggle("hidden", this.state !== "menu");
     pause.classList.toggle("hidden", this.state !== "paused");
     gameover.classList.toggle("hidden", this.state !== "gameover");
     hud.classList.toggle("hidden", this.state === "menu");
+    if (thermalBar) thermalBar.classList.toggle("hidden", this.state !== "playing");
 
     if (this.state === "gameover") {
       finalScore.textContent = String(this.score);
@@ -719,7 +748,7 @@ export class Game {
   }
 
   _syncHUD() {
-    const { score, phase, halfLife, integrity } = this.ui;
+    const { score, phase, halfLife, integrity, tempValue, bendValue, tempSlider } = this.ui;
     score.textContent = String(this.score);
     const p = PHASES[this.player.phase];
     phase.textContent = p.label;
@@ -730,5 +759,10 @@ export class Game {
         ? "linear-gradient(90deg, #ff8c2b, #ffc15e)"
         : "linear-gradient(90deg, #4fc3f7, #9ce1ff)";
     integrity.textContent = `${Math.round(this.player.integrity)}%`;
+    if (tempValue) tempValue.textContent = `${this.strips.temperature}°C`;
+    if (bendValue) bendValue.textContent = `${Math.round(this.strips.displayAngle)}°`;
+    if (tempSlider && document.activeElement !== tempSlider) {
+      tempSlider.value = String(this.strips.temperature);
+    }
   }
 }

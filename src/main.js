@@ -19,6 +19,10 @@ const ui = {
   selectedLevelBadge: document.getElementById("selected-level-badge"),
   soundLabel: document.getElementById("btn-sound-label"),
   soundBtn: document.getElementById("btn-sound"),
+  thermalBar: document.getElementById("thermal-bar"),
+  tempValue: document.getElementById("hud-temp"),
+  bendValue: document.getElementById("hud-bend"),
+  tempSlider: document.getElementById("temp-slider"),
 };
 
 const game = new Game(canvas, ui);
@@ -96,3 +100,20 @@ document.getElementById("btn-pause").addEventListener("click", () => game.pause(
 document.getElementById("btn-resume").addEventListener("click", () => game.resume());
 document.getElementById("btn-restart-pause").addEventListener("click", () => game.start());
 document.getElementById("btn-restart").addEventListener("click", () => game.start());
+
+ui.tempSlider.addEventListener("input", (e) => {
+  game.strips.setTemperature(Number(e.target.value));
+  game._syncHUD();
+});
+
+document.getElementById("btn-temp-down").addEventListener("click", () => {
+  game.sound.playClick();
+  game.strips.adjustTemperature(-15);
+  game._syncHUD();
+});
+
+document.getElementById("btn-temp-up").addEventListener("click", () => {
+  game.sound.playClick();
+  game.strips.adjustTemperature(15);
+  game._syncHUD();
+});

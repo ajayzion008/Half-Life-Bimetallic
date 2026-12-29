@@ -39,6 +39,29 @@
       </div>
     </header>
 
+    <!-- Thermal Strip Control Bar -->
+    <footer id="thermal-bar" class="thermal-bar hidden" aria-label="Thermal strip controls">
+      <div class="thermal-label">
+        <span>TEMP</span>
+        <strong id="hud-temp">25°C</strong>
+      </div>
+      <button id="btn-temp-down" class="thermal-step" type="button" title="Cool (Q)">−</button>
+      <input
+        id="temp-slider"
+        class="temp-slider"
+        type="range"
+        min="-50"
+        max="250"
+        value="25"
+        aria-label="Thermal strip temperature"
+      />
+      <button id="btn-temp-up" class="thermal-step" type="button" title="Heat (E/R or ] )">+</button>
+      <div class="thermal-label">
+        <span>BEND</span>
+        <strong id="hud-bend">0°</strong>
+      </div>
+    </footer>
+
     <!-- Start / Menu Overlay -->
     <section id="overlay-menu" class="overlay menu-overlay">
       <div class="menu-stage">
