@@ -86,6 +86,7 @@ export class LabEnvironment {
     const isAdvanced = !isMenu && levelIndex >= 1;
 
     this._drawMetallicDeck(ctx, width, height);
+    this._drawSpectacularLighting(ctx, cx, cy, baseR, elapsed);
     if (isAdvanced) this._drawAdvancedMachinery(ctx, cx, cy, baseR, elapsed, levelIndex);
     this._drawGlowingCircuits(ctx, cx, cy, baseR, elapsed);
     if (isAdvanced) this._drawInterconnects(ctx, width, height, elapsed);
@@ -113,6 +114,43 @@ export class LabEnvironment {
     }
     ctx.stroke();
     ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  _drawSpectacularLighting(ctx, cx, cy, baseR, elapsed) {
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // Sweeping volumetric Copper & Steel light beams
+    const beams = [
+      { angle: elapsed * 0.22, color: "rgba(255, 140, 43, 0.085)" },
+      { angle: elapsed * 0.22 + Math.PI, color: "rgba(79, 195, 247, 0.085)" },
+      { angle: -elapsed * 0.16 + Math.PI / 2, color: "rgba(255, 209, 102, 0.05)" },
+    ];
+    for (const b of beams) {
+      ctx.save();
+      ctx.rotate(b.angle);
+      ctx.fillStyle = b.color;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, baseR * 1.9, -0.18, 0.18);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Giant segmented outer containment ring
+    ctx.save();
+    ctx.rotate(-elapsed * 0.08);
+    ctx.strokeStyle = "rgba(255, 140, 43, 0.26)";
+    ctx.lineWidth = 6;
+    ctx.setLineDash([42, 24]);
+    ctx.beginPath();
+    ctx.arc(0, 0, baseR * 1.18, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
     ctx.restore();
   }
 
