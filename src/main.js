@@ -86,6 +86,7 @@ document.getElementById("btn-start").addEventListener("click", () => {
 
 document.getElementById("btn-levels").addEventListener("click", () => {
   game.sound.playClick();
+  renderLevels();
   ui.menu.classList.add("hidden");
   ui.levels.classList.remove("hidden");
 });
@@ -114,11 +115,26 @@ ui.soundBtn.addEventListener("click", () => {
   ui.soundBtn.setAttribute("aria-pressed", String(on));
 });
 
-document.getElementById("btn-pause").addEventListener("click", () => game.pause());
-document.getElementById("btn-resume").addEventListener("click", () => game.resume());
-document.getElementById("btn-restart-pause").addEventListener("click", () => game.start());
-document.getElementById("btn-restart").addEventListener("click", () => game.start());
-document.getElementById("btn-restart-win").addEventListener("click", () => game.start());
+document.getElementById("btn-pause").addEventListener("click", () => {
+  game.sound.playClick();
+  game.pause();
+});
+document.getElementById("btn-resume").addEventListener("click", () => {
+  game.sound.playClick();
+  game.resume();
+});
+document.getElementById("btn-restart-pause").addEventListener("click", () => {
+  game.sound.playClick();
+  game.start();
+});
+document.getElementById("btn-restart").addEventListener("click", () => {
+  game.sound.playClick();
+  game.start();
+});
+document.getElementById("btn-restart-win").addEventListener("click", () => {
+  game.sound.playClick();
+  game.start();
+});
 document.getElementById("btn-next-level").addEventListener("click", () => {
   const nextIdx = Math.min(LEVELS.length - 1, game.selectedLevelIndex + 1);
   game.setLevel(nextIdx);

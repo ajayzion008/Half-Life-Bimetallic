@@ -656,3 +656,12 @@ kbd {
     display: none;
   }
 }
+
+button:not(:disabled):active {
+  transform: scale(0.96);
+}
+
+button:focus-visible {
+  outline: 2px solid var(--fe);
+  outline-offset: 2px;
+}
