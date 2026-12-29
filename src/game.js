@@ -66,7 +66,7 @@ export class Game {
     this.input = new InputManager(
       this.canvas,
       () => {
-        if (this.state === "playing") this.flipPhase();
+        if (this.state === "playing" && !this.strips.dragging) this.flipPhase();
       },
       () => {
         if (this.state === "playing") this.pause();

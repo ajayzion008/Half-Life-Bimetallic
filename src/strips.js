@@ -175,7 +175,6 @@ export class ThermalStripSystem {
       ctx.stroke();
 
       // Draw curved bimetallic strip using quadratic bezier
-      const steps = 16;
       const tipX = s.dir * s.length * Math.cos(rad * 0.45);
       const tipY = Math.sin(rad) * s.length * 0.72;
       const ctrlX = s.dir * s.length * 0.55;
@@ -215,8 +214,6 @@ export class ThermalStripSystem {
       ctx.textAlign = "center";
       ctx.fillText(`${Math.round(this.displayAngle)}°`, 0, -22);
 
-      // Avoid unused var warning
-      void steps;
       ctx.restore();
     }
   }
