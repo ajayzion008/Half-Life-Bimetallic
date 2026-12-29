@@ -379,7 +379,8 @@ export class Game {
       LEVELS[this.selectedLevelIndex].sequentialLatches
     );
     if (latchHit) {
-      this.score += 25;
+      const dashBonus = this.player.dashTimer > 0 ? 15 : 0;
+      this.score += 25 + dashBonus;
       this.player.halfLife = Math.min(CONFIG.player.maxHalfLife, this.player.halfLife + 15);
       this.sound.playCalibrated();
       this._spawnBurst(latchHit.latch.x, latchHit.latch.y, "#7ee787", 22, 220);
@@ -423,7 +424,8 @@ export class Game {
       const dist = Math.hypot(s.x - this.player.x, s.y - this.player.y);
       if (dist < s.radius + this.player.radius) {
         if (s.phase === this.player.phase || level.hazards === false) {
-          this.score += 10;
+          const dashBonus = this.player.dashTimer > 0 ? 15 : 0;
+          this.score += 10 + dashBonus;
           this.player.halfLife = Math.min(CONFIG.player.maxHalfLife, this.player.halfLife + 16);
           this.player.integrity = Math.min(CONFIG.player.maxIntegrity, this.player.integrity + 2);
           this.sound.playAbsorb();
@@ -976,6 +978,7 @@ export class Game {
     const {
       score,
       phase,
+      latches,
       halfLife,
       integrity,
       tempValue,
@@ -1001,6 +1004,7 @@ export class Game {
       }
     }
     score.textContent = String(this.score);
+    if (latches) latches.textContent = `${this.lab.activatedLatches.size}/4`;
     const p = PHASES[this.player.phase];
     phase.textContent = p.label;
     phase.className = `hud-value ${this.player.phase === "CU" ? "phase-cu" : "phase-fe"}`;
