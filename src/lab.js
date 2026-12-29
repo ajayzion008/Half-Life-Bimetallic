@@ -55,9 +55,50 @@ export class LabEnvironment {
 
     this._drawMetallicDeck(ctx, width, height);
     this._drawGlowingCircuits(ctx, cx, cy, baseR, elapsed);
+    this._drawCircuitLatches(ctx, cx, cy, baseR, elapsed);
     this._drawThermalMachines(ctx, width, height, elapsed);
     this._drawContainmentRings(ctx, cx, cy, baseR, elapsed, isMenu);
     this._drawAmbientParticles(ctx, width, height, elapsed);
+  }
+
+  _drawCircuitLatches(ctx, cx, cy, baseR, elapsed) {
+    const r = baseR * 0.56;
+    const pulse = 0.6 + Math.sin(elapsed * 2.5) * 0.3;
+    const latches = [
+      { x: cx - r, y: cy - r * 0.55, label: "L1", color: "#ff8c2b" },
+      { x: cx + r, y: cy - r * 0.55, label: "L2", color: "#4fc3f7" },
+      { x: cx - r, y: cy + r * 0.55, label: "L3", color: "#7ee787" },
+      { x: cx + r, y: cy + r * 0.55, label: "L4", color: "#ffd166" },
+    ];
+
+    for (const l of latches) {
+      ctx.save();
+      ctx.translate(l.x, l.y);
+
+      // Safe latch pad
+      ctx.fillStyle = "rgba(18, 26, 38, 0.78)";
+      ctx.strokeStyle = "rgba(180, 200, 225, 0.28)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(-22, -16, 44, 32, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Glowing latch indicator bar
+      ctx.globalAlpha = pulse;
+      ctx.fillStyle = l.color;
+      ctx.fillRect(-14, -9, 28, 4);
+      ctx.globalAlpha = 1;
+
+      // Latch ID label
+      ctx.fillStyle = "rgba(233, 238, 245, 0.72)";
+      ctx.font = "700 10px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(l.label, 0, 5);
+
+      ctx.restore();
+    }
   }
 
   _drawMetallicDeck(ctx, width, height) {

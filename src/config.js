@@ -19,11 +19,12 @@ export const LEVELS = [
   {
     id: 0,
     code: "SECTOR 01",
-    name: "CALIBRATION",
-    desc: "Low decay, steady isotope stream.",
-    decayMult: 0.75,
-    speedMult: 0.85,
-    spawnMult: 1.18,
+    name: "CALIBRATION LAB",
+    desc: "Beginner-friendly cyclotron lab. No hazards.",
+    decayMult: 0.25,
+    speedMult: 0.7,
+    spawnMult: 1.5,
+    hazards: false,
   },
   {
     id: 1,

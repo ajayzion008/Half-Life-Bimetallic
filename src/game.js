@@ -18,7 +18,7 @@ export class Game {
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     this.state = "menu"; // menu | playing | paused | gameover
-    this.selectedLevelIndex = 1;
+    this.selectedLevelIndex = 0;
     this.rafId = null;
     this.lastTime = 0;
     this.elapsed = 0;
@@ -249,11 +249,13 @@ export class Game {
       this._spawnBurst(this.width / 2, this.height / 2, "#7ee787", 24, 240);
     } else if (stripEvent === "overheat") {
       this.sound.playWarning();
-      this.player.integrity = Math.max(0, this.player.integrity - 4);
-      this.shake = 6;
-      if (this.player.integrity <= 0) {
-        this._gameOver();
-        return;
+      if (LEVELS[this.selectedLevelIndex].hazards !== false) {
+        this.player.integrity = Math.max(0, this.player.integrity - 4);
+        this.shake = 6;
+        if (this.player.integrity <= 0) {
+          this._gameOver();
+          return;
+        }
       }
     }
 
@@ -360,7 +362,7 @@ export class Game {
 
       const dist = Math.hypot(s.x - this.player.x, s.y - this.player.y);
       if (dist < s.radius + this.player.radius) {
-        if (s.phase === this.player.phase) {
+        if (s.phase === this.player.phase || level.hazards === false) {
           this.score += 10;
           this.player.halfLife = Math.min(CONFIG.player.maxHalfLife, this.player.halfLife + 16);
           this.player.integrity = Math.min(CONFIG.player.maxIntegrity, this.player.integrity + 2);
