@@ -603,7 +603,8 @@ export class Game {
       this.height,
       this.elapsed,
       this.state === "menu",
-      this.selectedLevelIndex
+      this.selectedLevelIndex,
+      LEVELS[this.selectedLevelIndex]?.theme || null
     );
     if (this.state === "menu") {
       this._drawCyclotron(ctx);

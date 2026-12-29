@@ -79,13 +79,13 @@ export class LabEnvironment {
     }
   }
 
-  render(ctx, width, height, elapsed, isMenu, levelIndex = 0) {
+  render(ctx, width, height, elapsed, isMenu, levelIndex = 0, theme = null) {
     const cx = width / 2;
     const cy = height / 2;
     const baseR = Math.min(width, height) * 0.42;
     const isAdvanced = !isMenu && levelIndex >= 1;
 
-    this._drawMetallicDeck(ctx, width, height);
+    this._drawMetallicDeck(ctx, width, height, theme);
     this._drawSpectacularLighting(ctx, cx, cy, baseR, elapsed);
     if (isAdvanced) this._drawAdvancedMachinery(ctx, cx, cy, baseR, elapsed, levelIndex);
     this._drawGlowingCircuits(ctx, cx, cy, baseR, elapsed);
@@ -292,8 +292,8 @@ export class LabEnvironment {
     }
   }
 
-  _drawMetallicDeck(ctx, width, height) {
-    // Base lab floor gradient
+  _drawMetallicDeck(ctx, width, height, theme = null) {
+    // Base lab floor gradient (themed per sector)
     const bg = ctx.createRadialGradient(
       width / 2,
       height / 2,
@@ -302,9 +302,9 @@ export class LabEnvironment {
       height / 2,
       Math.max(width, height) * 0.72
     );
-    bg.addColorStop(0, "#192331");
-    bg.addColorStop(0.55, "#101620");
-    bg.addColorStop(1, "#080b10");
+    bg.addColorStop(0, theme?.center || "#192331");
+    bg.addColorStop(0.55, theme?.mid || "#101620");
+    bg.addColorStop(1, theme?.outer || "#080b10");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, width, height);
 

@@ -26,6 +26,8 @@ export const LEVELS = [
     spawnMult: 1.5,
     hazards: false,
     sequentialLatches: false,
+    requireCalibration: false,
+    theme: { center: "#182c38", mid: "#0e1a24", outer: "#070d14", accent: "#4fc3f7" },
     thresholds: { cold: 0, targetMin: 120, targetMax: 150, overheat: 200 },
   },
   {
@@ -38,6 +40,8 @@ export const LEVELS = [
     spawnMult: 1.0,
     hazards: true,
     sequentialLatches: true,
+    requireCalibration: false,
+    theme: { center: "#2f1b10", mid: "#1c110b", outer: "#0d0805", accent: "#ff8c2b" },
     thresholds: { cold: 0, targetMin: 135, targetMax: 155, overheat: 190 },
   },
   {
@@ -50,6 +54,8 @@ export const LEVELS = [
     spawnMult: 0.82,
     hazards: true,
     sequentialLatches: true,
+    requireCalibration: true,
+    theme: { center: "#221536", mid: "#140d21", outer: "#09060f", accent: "#b388ff" },
     thresholds: { cold: -10, targetMin: 145, targetMax: 162, overheat: 185 },
   },
   {
@@ -62,6 +68,8 @@ export const LEVELS = [
     spawnMult: 0.68,
     hazards: true,
     sequentialLatches: true,
+    requireCalibration: true,
+    theme: { center: "#321319", mid: "#1e0b0f", outer: "#0d0507", accent: "#ff4d5a" },
     thresholds: { cold: -15, targetMin: 155, targetMax: 168, overheat: 180 },
   },
 ];
