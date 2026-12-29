@@ -152,6 +152,19 @@ export class ThermalStripSystem {
       ctx.save();
       ctx.translate(s.x, s.y);
 
+      const inTarget =
+        this.temperature >= this.thresholds.targetMin &&
+        this.temperature <= this.thresholds.targetMax;
+
+      // Precision target lock halo
+      if (inTarget) {
+        ctx.strokeStyle = "rgba(126, 231, 135, 0.55)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 22, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
       // Anchor clamp base
       ctx.fillStyle = "#1c2635";
       ctx.strokeStyle = "rgba(180, 200, 225, 0.35)";
